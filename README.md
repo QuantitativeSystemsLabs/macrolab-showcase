@@ -90,3 +90,7 @@ stored on the local machine and excluded from git.
 
 Launching, the scheduled refresh, each data source's details and the developer notes:
 [docs/MacroLab_OPERATIONS.md](docs/MacroLab_OPERATIONS.md).
+
+## Tests
+
+At the tag, the full suite passes on the stored data: 2,490 pytest, 2 browser and 380 Node tests, 0 failed. This copy leaves out data and some fixtures under their publishers' terms, so tests that read stored data fail or skip here.
