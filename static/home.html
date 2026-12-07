@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/home.css">
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">MacroLab</h1>
+        <p class="subtitle">Cross-asset macro and portfolio-risk workbench: sovereign rates, release monitoring, manager attribution, factor risk</p>
+      </div>
+    </header>
+
+    <section class="home-tiles" aria-label="Tools">
+      <a class="home-tile" href="/curves" data-tile="curves">
+        <span class="tile-name">Rates</span>
+        <span class="tile-desc">Sovereign curves, cross-market spreads, policy rates, real yields and breakevens, slopes</span>
+      </a>
+      <a class="home-tile" href="/calendar" data-tile="calendar">
+        <span class="tile-name">Release Monitor</span>
+        <span class="tile-desc">High-impact releases with MacroLab's own stored values beside the consensus feed</span>
+      </a>
+      <a class="home-tile" href="/fund" data-tile="fund">
+        <span class="tile-name">Manager Attribution</span>
+        <span class="tile-desc">Return tear sheets and factor attribution for funds and managers: how much is beta, how much is alpha</span>
+      </a>
+      <a class="home-tile" href="/factors" data-tile="factor">
+        <span class="tile-name">Portfolio Risk</span>
+        <span class="tile-desc">Factor exposures, value at risk, expected shortfall, stress and regime for a model portfolio</span>
+        <span class="caption export-line" id="home-factor-export" hidden></span>
+      </a>
+    </section>
+
+    <section class="home-block" aria-labelledby="home-events-title">
+      <h2 class="cv-section-title" id="home-events-title">High-impact today and tomorrow</h2>
+      <p class="cv-strip" id="cv-strip" hidden></p>
+      <p class="caption" id="home-events-empty" hidden>No calendar stored yet.</p>
+    </section>
+
+    <section class="home-block" aria-labelledby="home-fresh-title">
+      <h2 class="cv-section-title" id="home-fresh-title">Data freshness</h2>
+      <ul class="home-fresh" id="home-fresh"><li class="caption">Loading…</li></ul>
+      <p class="caption" id="home-last-run"></p>
+      <p class="caption">"Refresh now" in the header runs the same refresh as the scheduled task.</p>
+    </section>
+  </main>
+  <script type="module" src="/static/js/home.js"></script>
+</body>
+</html>

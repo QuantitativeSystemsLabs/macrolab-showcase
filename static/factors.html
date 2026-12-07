@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio Risk · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/curves.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/factors.css">
+  <!-- 121(3): Three.js is vendored; the bare name "three" (used by OrbitControls) resolves to the local copy. -->
+  <script type="importmap">{"imports": {"three": "/static/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+  <main class="sheet fx-sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Portfolio Risk</h1>
+        <p class="subtitle">A book's risk, value at risk, factor exposures, stress tests, geometry and the regime monitor
+          (Lab 3)</p>
+        <p class="caption export-line" id="fx-export-line" hidden></p>
+      </div>
+    </header>
+
+    <!-- 151(3): the section links and the model bar stay at the top while scrolling (at phone width the links scroll
+         with the page and the bar collapses to one row); the sample, book and link controls scroll with the page. -->
+    <nav class="cv-toc fx-toc" id="fx-toc" aria-label="Sections">
+      <a href="#book">Book</a><a href="#risk">Risk</a><a href="#exposures">Regression model (exposures)</a><a href="#rolling">Rolling betas</a>
+      <a href="#hypothetical">Hypothetical book</a><a href="#book-exposure">Book exposure</a><a href="#stress">Stress</a>
+      <a href="#var">VaR and expected shortfall</a><a href="#geometry">Geometry</a><a href="#regime">Regime</a><a href="#trend">CTA trend</a>
+      <a href="#data">Data</a>
+    </nav>
+    <section class="fx-modelbar" id="fx-modelbar" aria-label="Model">
+      <button type="button" class="pin-btn fx-mb-toggle" id="fx-mb-toggle" aria-expanded="false" aria-controls="fx-mb-body"><span id="fx-mb-summary">Model: NQ · 1 of 7 · 252d daily</span> ▾</button>
+      <div class="fx-mb-body" id="fx-mb-body">
+        <label class="fx-mb-inst">Instrument <select id="fx-ex-series" aria-label="Instrument"></select></label>
+        <!-- 152(5): the window and the frequency sit in the bar beside the model -->
+        <span class="fx-mb-window"><label>Window
+          <select id="fx-window">
+            <option value="30">30 days</option><option value="60">60 days</option>
+            <option value="252">252 days</option><option value="756">3 years (756)</option>
+            <option value="custom">custom days…</option><option value="range">date range…</option>
+          </select></label>
+          <input type="number" id="fx-window-days" min="2" max="20000" step="1" aria-label="Window in trading days" hidden>
+          <span id="fx-window-range" hidden><label>From <input type="date" id="fx-from"></label>
+            <label>To <input type="date" id="fx-to" title="empty: the latest common date"></label></span></span>
+        <span class="fx-group" role="group" aria-label="Frequency">
+          <label><input type="radio" name="fx-freq" value="daily"> daily</label>
+          <label><input type="radio" name="fx-freq" value="weekly"> weekly</label>
+        </span>
+        <span class="fx-fs-wrap" id="fx-fs-wrap" role="group" aria-label="Factors in the model" title="Decisions 136(2), 145(2), 151(3): the one place the model is set; it drives the Regression model, Book exposure, Stress and Geometry">Factors in the model:
+          <span id="fx-fs-boxes"></span></span>
+        <label class="fx-fs-rows" title="Decision 138(6): dropping a factor changes the model, not the sample">Rows
+          <select id="fx-fs-rows" aria-label="Rows for a factor subset">
+            <option value="shared">shared by all factors</option>
+            <option value="all">all available for the chosen factors</option></select></label>
+        <button type="button" class="pin-btn" id="fx-fs-reset">Reset</button>
+        <span class="fx-mb-count" id="fx-fs-label">Model: 1 of 7</span>
+        <a href="#fx-excl" class="fx-mb-excl" id="fx-mb-excl" hidden title="The sample differs from the default: open the Sample group's exclusions">· exclusions changed</a>
+      </div>
+      <p class="fx-chain" id="fx-chain" aria-label="Book, exposure, stress and VaR"></p>
+    </section>
+    <section class="fx-controls" id="fx-controls" aria-label="Settings">
+        <!-- 145(6): labelled groups, one per line, stacking in portrait; the regime controls sit in the Regime
+             section and the factor set in the Regression model section. -->
+        <div class="fx-cgroup" data-group="sample" role="group" aria-labelledby="fx-g-sample">
+          <span class="fx-glabel" id="fx-g-sample">Sample</span>
+          <label class="fx-switch" title="Decision 116(2)"><input type="checkbox" id="fx-cl">
+            Exclude CL 20–21 Apr 2020 (May contract expiry, negative settlement)</label>
+          <details class="fx-excl" id="fx-excl">
+            <summary>Exclusions (<span id="fx-excl-count">0</span>)</summary>
+            <ul id="fx-excl-list" class="fx-excl-list"></ul>
+            <div class="fx-excl-add">
+              <input type="date" id="fx-ex-start" aria-label="Start date">
+              <input type="date" id="fx-ex-end" aria-label="End date">
+              <select id="fx-ex-scope" aria-label="Scope"></select>
+              <input type="text" id="fx-ex-label" placeholder="label" maxlength="80" aria-label="Label">
+              <button type="button" class="pin-btn" id="fx-ex-add">Add range</button>
+              <span class="caption" id="fx-ex-msg" role="status"></span>
+            </div>
+            <p class="caption fx-prose">Ranges are kept in this browser and travel in a link only with “Copy link with
+              exclusions”. <button type="button" class="pin-btn" id="fx-copy-ex">Copy link with exclusions</button></p>
+          </details>
+        </div>
+        <div class="fx-cgroup" data-group="book" role="group" aria-labelledby="fx-g-book">
+          <span class="fx-glabel" id="fx-g-book">Book</span>
+          <span class="fx-acct-wrap" title="Decision 135(4)"><label>Account value for % figures (USD) <input type="number" id="fx-acct" min="0" step="1000"></label>
+            <button type="button" class="pin-btn" id="fx-acct-reset">Reset</button>
+            <span class="caption" id="fx-acct-scope">applies to Stress and the Book exposure bars; Book, Risk and VaR use the hypothetical book's account value</span>
+            <span class="caption" id="fx-acct-note"></span></span>
+        </div>
+        <div class="fx-cgroup" data-group="link" role="group" aria-labelledby="fx-g-link">
+          <span class="fx-glabel" id="fx-g-link">Link</span>
+          <button type="button" class="pin-btn" id="fx-copy">Copy link</button>
+          <span class="caption" id="fx-copy-status" role="status"></span>
+          <button type="button" class="pin-btn" id="fx-reset-all" title="Every setting on this page back to its default">Reset all</button>
+        </div>
+      </section>
+
+    <!-- 127 A1: every section is a drawer, closed on load, never remembered between visits; the summary carries a
+         one-line status; the address's #anchor opens the drawer it names. -->
+    <section id="book" class="fx-section">
+      <details class="fx-drawer" data-section="book">
+        <summary><h2 class="cv-h">Book</h2><span class="fx-status" id="fx-st-book">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">The hypothetical book's rows, with their notionals, weights and leverage.</p>
+          <p class="caption fx-prose" id="fx-state-line"></p>
+          <div id="fx-book"></div>
+          <div id="fx-book-kv"></div>
+          <details class="fx-method"><summary>Method and notes</summary><div class="fx-notes" id="fx-book-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="risk" class="fx-section">
+      <details class="fx-drawer" data-section="risk">
+        <summary><h2 class="cv-h">Risk</h2><span class="fx-status" id="fx-st-risk">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">How much the book is expected to move in a year, and which positions add most to that
+            volatility.</p>
+          <div id="fx-risk-line"></div>
+          <div id="fx-rc"></div>
+          <p class="caption fx-window" id="fx-risk-window"></p>
+          <details class="fx-method"><summary>Method and notes</summary>
+            <div class="fx-tex" data-tex="\sigma_{\$} = \sqrt{n^{\top}\Sigma\,n}\,\sqrt{P},\qquad \mathrm{RC}_i = \frac{n_i\,(\Sigma n)_i}{n^{\top}\Sigma\,n}"></div>
+            <div class="fx-notes" id="fx-risk-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="exposures" class="fx-section">
+      <details class="fx-drawer" data-section="exposures">
+        <summary><h2 class="cv-h">Regression model (exposures)</h2><span class="fx-status" id="fx-st-exposures">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead" id="fx-intro-exposures">One instrument's return (in %, an excess return) explained by the
+            chosen factors: how much it moves with each, and what is left over.</p>
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <!-- 151(1): four separate blocks: the model, the fitted model, a worked day, the symbol key; then the estimates -->
+          <div class="fx-block" id="fx-blk-model"><h3 class="fx-h3">1. The model</h3><div class="fx-eq" id="fx-eq"></div></div>
+          <div class="fx-block" id="fx-blk-fitted"><h3 class="fx-h3">2. The fitted model</h3><div id="fx-eq-fitted"></div></div>
+          <div class="fx-block" id="fx-blk-day"><h3 class="fx-h3">3. A worked day</h3>
+            <p class="caption"><label>Date <select id="fx-wd" aria-label="Worked day"></select></label> (or click a point on the chart below)</p>
+            <div id="fx-wd-body"></div></div>
+          <div class="fx-block" id="fx-blk-key"><h3 class="fx-h3">4. Symbol key</h3><div id="fx-symkey"></div></div>
+          <h3 class="fx-h3 fx-block" id="fx-estimates-h">Estimates</h3>
+          <div id="fx-expo"></div>
+          <p class="caption fx-window" id="fx-expo-window"></p>
+          <div class="fx-fit" id="fx-fit">
+            <div class="fx-group" id="fx-fit-squares" role="group" aria-label="Squares">Squares:
+              <button type="button" class="pin-btn" data-squares="none">none</button>
+              <button type="button" class="pin-btn" data-squares="sst">SST (total)</button>
+              <button type="button" class="pin-btn" data-squares="ssr">SSR (regression, explained)</button>
+              <button type="button" class="pin-btn" data-squares="sse">SSE (error, residual)</button></div>
+            <div id="fx-fit-main"></div>
+            <div id="fx-fit-av"></div>
+            <div id="fx-fit-sums"></div>
+          </div>
+          <details class="fx-method" id="fx-factor-method"><summary>How the factors are built</summary>
+            <div id="fx-factor-method-table"></div></details>
+          <details class="fx-method"><summary>Method and notes</summary>
+            <div class="fx-tex" data-tex="r_t = \alpha + \sum_k \beta_k F_{k,t} + \varepsilon_t,\qquad \beta^{\mathrm{std}}_k = \beta_k\,s(F_k)"></div>
+            <div class="fx-tex" data-tex="\mathrm{SST} = \sum_t (r_t - \bar r)^2 = \underbrace{\sum_t (\hat r_t - \bar r)^2}_{\mathrm{SSR}} + \underbrace{\sum_t e_t^2}_{\mathrm{SSE}},\qquad R^2 = \frac{\mathrm{SSR}}{\mathrm{SST}}"></div>
+            <div class="fx-notes" id="fx-expo-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="rolling" class="fx-section">
+      <details class="fx-drawer" data-section="rolling">
+        <summary><h2 class="cv-h">Rolling betas</h2><span class="fx-status" id="fx-st-rolling">open to compute</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">How the instrument's (or the hypothetical book's) factor exposures drift: the Regression model's fit, window after window.</p>
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <div class="module-controls fx-roll-controls">
+            <label>Target <select id="fx-roll-target"><option value="instrument">The instrument in the bar</option><option value="book">The hypothetical book</option></select></label>
+            <label>Frequency <select id="fx-roll-freq"><option value="daily">Daily</option><option value="weekly">Weekly (26 weeks)</option></select></label>
+            <label>Window <select id="fx-roll-window"><option value="63">63 trading days</option><option value="126" selected>126 trading days</option></select></label>
+            <span class="caption" id="fx-roll-status" role="status"></span>
+          </div>
+          <div id="fx-roll-card">
+            <div class="ch-ctl-row" id="fx-roll-controls"></div>
+            <div class="hist-zoom" id="fx-roll-zoom" role="group" aria-label="Zoom"></div>
+            <div class="chart-wrap" id="fx-roll-chart"></div>
+            <div class="hist-nav" id="fx-roll-nav"></div>
+          </div>
+          <p class="fx-roll-legend" id="fx-roll-legend" role="group" aria-label="Factors shown"></p>
+          <p class="caption" id="fx-roll-note"></p>
+          <div id="fx-roll-absent"></div>
+          <details class="how fx-method" data-disc="fx-roll-method"><summary>Methodology</summary>
+            <p class="caption">Each window's regression, for the rows <i>s</i> of the window ending at <i>t</i> (decision 183):</p>
+            <div data-where="rolling_betas" id="fx-roll-formula"></div>
+            <p class="caption">The fit is the Regression model (exposures) section's on that window: the factor set in the bar, its availability, the instrument's own factor left out and the rank gate; ordinary least squares with Newey–West standard errors. The band is the 95% interval, the estimate ± the t value at 97.5% with the fit's residual degrees of freedom times the standard error, the table's significance convention. Daily windows are 63 or 126 trading days, stepped one day; weekly windows are 26 weeks, stepped one week; no row after a window's end is used. A window where a chosen factor is not yet available, the instrument's history has not started, or the design fails the rank gate is left out with its reason. The hypothetical book's line is Book exposure's column (USD per +1% or +1 bp) at each window end, with its fixed notionals; it has no band.</p>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <section id="hypothetical" class="fx-section">
+      <details class="fx-drawer" data-section="hypothetical">
+        <summary><h2 class="cv-h">Hypothetical book</h2><span class="fx-status" id="fx-st-hypothetical">off</span><span class="fx-io" id="fx-io-hypothetical"></span></summary>
+        <div class="fx-body">
+          <label class="fx-switch"><input type="checkbox" id="fx-hon"> Use a hypothetical book (hypothetical book, not
+            your positions)</label>
+          <details class="fx-method fx-note fx-howto" id="fx-intro-hypothetical"><summary>How to read</summary>
+            <p class="caption fx-prose">Any size, any mix: contracts of a chosen code or a USD notional per instrument.
+            Book exposure, Stress, VaR and Geometry use it while the switch is on.</p></details>
+          <div id="fx-hyp-editor">
+            <div id="fx-hyp-size-toggle"></div>
+            <table class="fx-table" id="fx-hyp-table"><thead><tr><th>Instrument or contract code</th><th>Size in</th>
+              <th>Side</th><th class="num">Size</th><th></th></tr></thead><tbody id="fx-hyp-rows"></tbody></table>
+            <p><button type="button" class="pin-btn" id="fx-hyp-add">Add row</button>
+              <label>Hypothetical account value (USD, optional) <input type="number" id="fx-hacct" min="0" step="1000"></label></p>
+            <p class="caption" id="fx-hyp-msg" role="status"></p>
+          </div>
+          <div id="fx-hyp-resolved"></div>
+        </div>
+      </details>
+    </section>
+
+    <section id="book-exposure" class="fx-section">
+      <details class="fx-drawer" data-section="book-exposure">
+        <summary><h2 class="cv-h">Book exposure</h2><span class="fx-status" id="fx-st-book-exposure">loading…</span><span class="fx-io" id="fx-io-book-exposure"></span></summary>
+        <div class="fx-body">
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <p class="caption" id="fx-bx-source"></p>
+          <div id="fx-bx-holdings"></div>
+          <div id="fx-bx"></div>
+          <details class="fx-method fx-howto" id="fx-bx-howto"><summary>How to read</summary><div id="fx-bx-howto-body"></div></details>
+          <p class="caption fx-window" id="fx-bx-window"></p>
+          <p class="caption"><a href="#exposures" class="fx-open-method">How the factors are built</a></p>
+          <details class="fx-method"><summary>Method and notes</summary>
+            <div class="fx-tex" data-tex="b_k = \frac{1}{100}\sum_i n_i\,\beta_{ik},\qquad \sigma^2 = b^{\top}\Sigma_F\,b + \sum_i \left(\frac{n_i\,\sigma(\varepsilon_i)}{100}\right)^2"></div>
+            <div class="fx-notes" id="fx-bx-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="stress" class="fx-section">
+      <details class="fx-drawer" data-section="stress">
+        <summary><h2 class="cv-h">Stress</h2><span class="fx-status" id="fx-st-stress">loading…</span><span class="fx-io" id="fx-io-stress"></span></summary>
+        <div class="fx-body">
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <p class="fx-banner" id="fx-stress-scenario">Scenario, not a forecast.</p>
+          <div class="fx-group" role="tablist" aria-label="Stress mode" id="fx-modes">
+            <button type="button" class="pin-btn" data-mode="1" role="tab">Mode 1: factor shock</button>
+            <button type="button" class="pin-btn" data-mode="2" role="tab">Mode 2: conditional mean</button>
+            <button type="button" class="pin-btn" data-mode="3" role="tab">Mode 3: stressed covariance</button>
+          </div>
+          <details class="fx-method fx-howto" id="fx-mode-howto"><summary>How to read this mode</summary>
+            <p class="caption fx-prose" id="fx-mode-label"></p></details>
+          <div id="fx-shocks"></div>
+          <div id="fx-mode3" hidden>
+            <label>Volatility multiplier (m) <input type="number" id="fx-m" step="0.1" min="0.1"></label>
+            <label>Correlation pull (λ, 0–1) <input type="number" id="fx-lam" step="0.05" min="0" max="1"></label>
+            <label>Target correlation (ρ*) <input type="number" id="fx-rho" step="0.05" min="-1" max="1"></label>
+            <button type="button" class="pin-btn" id="fx-m3-reset">Defaults</button>
+          </div>
+          <div id="fx-stress"></div>
+          <p class="caption fx-window" id="fx-stress-window"></p>
+          <p class="caption"><a href="#exposures" class="fx-open-method">How the factors are built</a></p>
+          <details class="fx-method"><summary>Method and notes</summary>
+            <div class="fx-tex" data-tex="\text{Mode 1: } \mathrm{P\&amp;L}_i = \frac{n_i}{100}\sum_{k\in S}\beta_{ik}\,s_k \qquad \text{Mode 2: } E[F_o \mid F_S = s] = \Sigma_{oS}\,\Sigma_{SS}^{-1}\,s"></div>
+            <div class="fx-tex" data-tex="\text{Mode 3: } \Sigma' = D'C'D',\quad D' = mD,\quad C' = (1-\lambda)\,C + \lambda R^{*}"></div>
+            <div class="fx-notes" id="fx-stress-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="var" class="fx-section">
+      <details class="fx-drawer" data-section="var">
+        <summary><h2 class="cv-h">VaR and expected shortfall</h2><span class="fx-status" id="fx-st-var">loading…</span><span class="fx-io" id="fx-io-var"></span></summary>
+        <div class="fx-body">
+          <div id="fx-var"></div>
+          <p class="caption fx-window" id="fx-var-window"></p>
+          <details class="fx-method"><summary>Method and notes</summary><div class="fx-notes" id="fx-var-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="geometry" class="fx-section">
+      <details class="fx-drawer" data-section="geometry">
+        <summary><h2 class="cv-h">Geometry</h2><span class="fx-status" id="fx-st-geometry">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">Pictures of the same numbers: the instruments' factor betas, a regression drawn in three
+            dimensions, and how two or three instruments' risks combine.</p>
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <div class="fx-group" role="tablist" aria-label="Geometry view" id="fx-geo-tabs">
+            <button type="button" class="pin-btn" data-view="compass" role="tab">Factor betas (2D)</button>
+            <button type="button" class="pin-btn" data-view="plane" role="tab">Regression plane (3D)</button>
+            <button type="button" class="pin-btn" data-view="bowl" role="tab">Variance bowl (3D)</button>
+            <button type="button" class="pin-btn" data-view="ellipsoid" role="tab">Covariance ellipsoid (3D)</button>
+            <span class="fx-size" role="group" aria-label="Geometry size" data-fx-size="geo"><button type="button" class="pin-btn" data-size="S">S</button><button type="button" class="pin-btn" data-size="M">M</button><button type="button" class="pin-btn" data-size="L">L</button></span>
+          </div>
+          <div class="fx-geo-pickers" id="fx-geo-pickers">
+            <label data-for="compass plane">Factor 1 <select id="fx-geo-f1"></select></label>
+            <label data-for="compass plane">Factor 2 <select id="fx-geo-f2"></select></label>
+            <label data-for="plane">Instrument <select id="fx-geo-series"></select></label>
+            <label data-for="bowl ellipsoid">A <select id="fx-geo-a"></select></label>
+            <label data-for="bowl ellipsoid">B <select id="fx-geo-b"></select></label>
+            <label data-for="ellipsoid">C <select id="fx-geo-c"></select></label>
+            <span class="fx-group" role="group" aria-label="Beta scale" id="fx-geo-beta" data-for="compass">Betas
+              <button type="button" class="pin-btn" data-beta="std">Standardised</button><button type="button" class="pin-btn" data-beta="raw">Raw β</button></span>
+            <span class="fx-group" role="group" aria-label="Ellipsoid scale" id="fx-geo-scale" data-for="ellipsoid">Scale
+              <button type="button" class="pin-btn" data-scale="cov">Covariance</button><button type="button" class="pin-btn" data-scale="corr">Correlation</button></span>
+            <button type="button" class="pin-btn" id="fx-geo-reset" data-for="plane bowl ellipsoid">Reset view</button>
+            <span class="fx-group" role="group" aria-label="View presets" id="fx-geo-presets" data-for="plane bowl ellipsoid">
+              <button type="button" class="pin-btn" data-preset="top">Top</button><button type="button" class="pin-btn" data-preset="front">Front</button><button type="button" class="pin-btn" data-preset="side">Side</button><button type="button" class="pin-btn" data-preset="iso">Isometric</button></span>
+            <label data-for="plane bowl ellipsoid"><input type="checkbox" id="fx-geo-lock"> Rotate around the vertical axis only</label>
+          </div>
+          <div class="fx-picker" id="fx-geo-inst" data-for="compass" role="group" aria-label="Instruments in the compass">
+            Instruments: <span id="fx-geo-inst-boxes"></span>
+            <button type="button" class="pin-btn" id="fx-geo-inst-all">all</button>
+            <button type="button" class="pin-btn" id="fx-geo-inst-none">none</button>
+            <button type="button" class="pin-btn" id="fx-geo-inst-default">default</button>
+          </div>
+          <p class="fx-geo-title" id="fx-geo-title"></p>
+          <div id="fx-geo-view" class="fx-geo-view"></div>
+          <div id="fx-geo-legend" class="caption"></div>
+          <div id="fx-geo-betas"></div>
+          <div id="fx-geo-read"></div>
+          <p class="caption fx-window" id="fx-geo-window"></p>
+          <p class="caption"><a href="#exposures" class="fx-open-method">How the factors are built</a></p>
+          <details class="fx-method"><summary>Method and notes</summary><div class="fx-notes" id="fx-geo-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <section id="regime" class="fx-section">
+      <details class="fx-drawer" data-section="regime">
+        <summary><h2 class="cv-h">Regime</h2><span class="fx-status" id="fx-st-regime">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">How each futures family's recent volatility ranks against its own history, and how the
+            series have moved together.</p>
+          <div class="fx-cgroup fx-regime-ctl" data-group="regime" role="group" aria-labelledby="fx-g-regime">
+            <span class="fx-glabel" id="fx-g-regime">Regime</span>
+            <label>Regime reading
+              <select id="fx-lookback"><option value="1" title="1-day move (|return| × √252); not a volatility estimate">1-day move</option><option value="5">5 days</option>
+                <option value="21">21 days</option><option value="63">63 days</option>
+                <option value="custom">custom days…</option><option value="range">date range…</option></select>
+            </label>
+            <input type="number" id="fx-lookback-days" min="2" max="20000" step="1" aria-label="Reading in trading days" hidden>
+            <label id="fx-asof-wrap" title="empty: each family's latest date">as of <input type="date" id="fx-asof"></label>
+            <span id="fx-reading-range" hidden><label>From <input type="date" id="fx-rfrom"></label>
+              <label>To <input type="date" id="fx-rto" title="empty: the latest date"></label></span>
+            <label>ranked against
+              <select id="fx-rank"><option value="1y">1 year</option><option value="3y">3 years</option>
+                <option value="5y">5 years</option><option value="10y">10 years</option><option value="full">full history</option>
+                <option value="span">custom span…</option><option value="range">date range…</option></select>
+            </label>
+            <span id="fx-rank-span" hidden><input type="number" id="fx-rank-n" min="1" max="99999" step="1" aria-label="Ranking span">
+              <select id="fx-rank-unit" aria-label="Ranking span unit"><option value="d">days</option><option value="m">months</option><option value="y">years</option></select></span>
+            <span id="fx-rank-range" hidden><label>From <input type="date" id="fx-hfrom"></label>
+              <label>To <input type="date" id="fx-hto" title="empty: the latest date"></label></span>
+          </div>
+          <p class="caption">Bars: <span class="fx-size" role="group" aria-label="Regime size" data-fx-size="regime"><button type="button" class="pin-btn" data-size="S">S</button><button type="button" class="pin-btn" data-size="M">M</button><button type="button" class="pin-btn" data-size="L">L</button></span></p>
+          <p class="caption fx-prose" id="fx-regime-line"></p>
+          <div id="fx-regime" class="fx-regime"></div>
+          <h3 class="fx-h3">Matrix of the chosen series (covariance window) <span class="fx-size" role="group" aria-label="Matrix size" data-fx-size="heat"><button type="button" class="pin-btn" data-size="S">S</button><button type="button" class="pin-btn" data-size="M">M</button><button type="button" class="pin-btn" data-size="L">L</button></span></h3>
+          <div class="fx-picker" id="fx-picker" role="group" aria-label="Series in the matrix">
+            <span id="fx-picker-boxes"></span>
+            <button type="button" class="pin-btn" id="fx-pick-all">all</button>
+            <button type="button" class="pin-btn" id="fx-pick-none">none</button>
+            <span class="fx-group" role="group" aria-label="Matrix">
+              <label><input type="radio" name="fx-mx" value="corr"> correlation</label>
+              <label><input type="radio" name="fx-mx" value="cov"> covariance (annualised, %²)</label>
+            </span>
+          </div>
+          <div id="fx-heat"></div>
+          <div id="fx-heat-key" class="fx-heat-key"></div>
+          <div id="fx-pair" class="fx-pair"></div>
+          <p class="caption fx-window" id="fx-regime-window"></p>
+          <details class="fx-method"><summary>Method and notes</summary><div class="fx-notes" id="fx-regime-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
+    <!-- 161(1): the CTA trend state and the 12-futures TSMOM factor, its own drawer (closed on load, as every drawer) -->
+    <section id="trend" class="fx-section">
+      <details class="fx-drawer" data-section="trend">
+        <summary><h2 class="cv-h">CTA trend state</h2><span class="fx-status" id="fx-st-trend">loading…</span></summary>
+        <div class="fx-body">
+            <!-- 154(5): the CTA trend state and the 12-futures TSMOM factor (market context, not a position size) -->
+            <div class="fx-trend" id="fx-trend">
+              <p class="caption fx-lead">Where each futures family's trend stands now, and the history of a rules-based trend factor
+                built from those families.</p>
+              <p class="caption" id="fx-trend-asof"></p>
+              <details class="fx-method fx-howto" id="fx-trend-howto"><summary>How to read this table</summary>
+                <div id="fx-trend-howto-table"></div></details>
+              <div id="fx-trend-table"></div>
+              <div id="fx-trend-instruments"></div>
+              <details class="fx-method" id="fx-trend-vol"><summary>Volatility and triggers</summary>
+                <details class="fx-method fx-howto" id="fx-trend-vol-howto"><summary>How to read</summary>
+                  <div id="fx-trend-howto-vol"></div></details>
+                <div class="fx-scroll" id="fx-trend-vol-table"></div></details>
+              <h3 class="fx-h3">12-futures TSMOM factor (sectors weighted equally)</h3>
+              <p class="caption fx-lead" id="fx-trend-chart-lead"></p>
+              <p class="caption" id="fx-trend-start"></p>
+              <p class="caption"><span class="fx-group" role="group" aria-label="Sectors on the chart" id="fx-trend-sectors">Sectors:
+                <button type="button" class="pin-btn" data-sector="Equity" aria-pressed="false"><span class="fx-swatch" data-swatch="Equity"></span>Equity</button><button type="button" class="pin-btn" data-sector="Rates" aria-pressed="false"><span class="fx-swatch" data-swatch="Rates"></span>Rates</button><button type="button" class="pin-btn" data-sector="FX" aria-pressed="false"><span class="fx-swatch" data-swatch="FX"></span>FX</button><button type="button" class="pin-btn" data-sector="Commodities" aria-pressed="false"><span class="fx-swatch" data-swatch="Commodities"></span>Commodities</button><button type="button" class="pin-btn" data-sector="TSMOM_IE" aria-pressed="false"><span class="fx-swatch fx-swatch-dash" data-swatch="TSMOM_IE"></span>Instrument-equal (variant)</button></span></p>
+              <div id="fx-trend-chart"></div>
+              <div id="fx-trend-stats"></div>
+              <details class="fx-method fx-howto" id="fx-trend-chart-howto"><summary>How to read the chart</summary>
+                <div id="fx-trend-howto-chart"></div></details>
+              <p class="caption fx-window" id="fx-trend-window"></p>
+              <details class="fx-method" id="fx-trend-method"><summary>Methodology</summary>
+                <div class="fx-tex" data-tex="\hat\sigma^2_t = 252\left[(1-\delta)(r_t-\bar r_t)^2 + \delta\,\hat\sigma^2_{t-1}/252\right],\quad \delta = 60/61"></div>
+                <div class="fx-tex" data-tex="z^{(k)}_t = \frac{R^{(k)}_t}{\hat\sigma_t\sqrt{k/252}},\quad s^{(k)}_t = \tfrac12\,\mathrm{clip}(z^{(k)}_t,-2,2),\quad r^{*(k)} = \frac{1+r_{t-k+1}}{1+R^{(k)}_t}-1"></div>
+                <div class="fx-tex" data-tex="r^{\mathrm{TSMOM}}_t = \frac{1}{S_t}\sum_{i\in A_t}\mathrm{sign}\big(R^{(252)}_{i,t-1}\big)\,\frac{0.40}{\hat\sigma_{i,t-1}}\,r_{i,t}"></div>
+                <div class="fx-notes" id="fx-trend-notes"></div></details>
+            </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="data" class="fx-section">
+      <details class="fx-drawer" data-section="data">
+        <summary><h2 class="cv-h">Data</h2><span class="fx-status" id="fx-st-data">loading…</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-lead">Each stored series: its dates, how its rolls were adjusted, and how old its latest export is.</p>
+          <div id="fx-data"></div>
+          <details class="how disc fx-method" data-disc="fx-source"><summary>Source</summary>
+            <p class="provenance fx-prose">Futures history: Anvith's TradingView exports (back-adjust on and off,
+              settlement as close; personal use; git-ignored), imported by <code>python -m macrolab.cli import-futures</code>.
+              Positions: the hypothetical book entered on this page. Close times (decision 114(1)(d)), New York: Treasury's par
+              curve about 15:30; Treasury futures settle 15:00; equity index futures 16:00; FX futures mid-afternoon; DXY
+              at TradingView's session end. Weekly returns reduce the mismatch.</p>
+          </details>
+        </div>
+      </details>
+    </section>
+  </main>
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/factors.js"></script>
+</body>
+</html>

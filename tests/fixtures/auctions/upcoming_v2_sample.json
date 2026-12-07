@@ -1,0 +1,87 @@
+{
+ "data": [
+  {
+   "record_date": "2026-10-20",
+   "security_type": "Bill",
+   "security_term": "28-Day",
+   "reopening": "Yes",
+   "cusip": "912797VX2",
+   "offering_amt": "110000000000",
+   "announcemt_date": "2026-10-13",
+   "comp_auction_close_date": "2026-10-15",
+   "issue_date": "2026-10-20"
+  },
+  {
+   "record_date": "2026-10-20",
+   "security_type": "Bill",
+   "security_term": "119-Day",
+   "reopening": "No",
+   "cusip": "912797WZ6",
+   "offering_amt": "75000000000",
+   "announcemt_date": "2026-10-13",
+   "comp_auction_close_date": "2026-10-14",
+   "issue_date": "2026-10-20"
+  },
+  {
+   "record_date": "2026-11-13",
+   "security_type": "Bill",
+   "security_term": "52-Week Bill",
+   "reopening": "No",
+   "cusip": "912797XC6",
+   "offering_amt": "54000000000",
+   "announcemt_date": "2026-11-19",
+   "comp_auction_close_date": "2026-11-24",
+   "issue_date": "2026-11-27"
+  },
+  {
+   "record_date": "2026-11-13",
+   "security_type": "Bill",
+   "security_term": "6-Week Bill",
+   "reopening": "Yes",
+   "cusip": "912797VS3",
+   "offering_amt": "90000000000",
+   "announcemt_date": "2026-11-19",
+   "comp_auction_close_date": "2026-11-24",
+   "issue_date": "2026-11-27"
+  }
+ ],
+ "meta": {
+  "labels": {
+   "record_date": "Record Date",
+   "security_type": "Security Type",
+   "security_term": "Security Term",
+   "reopening": "Reopening",
+   "cusip": "CUSIP",
+   "offering_amt": "Offering Amount",
+   "announcemt_date": "Announcement Date",
+   "comp_auction_close_date": "Competitive Auction Close Date",
+   "issue_date": "Issue Date"
+  },
+  "dataTypes": {
+   "record_date": "DATE",
+   "security_type": "STRING",
+   "security_term": "STRING",
+   "reopening": "STRING",
+   "cusip": "STRING",
+   "offering_amt": "CURRENCY",
+   "announcemt_date": "DATE",
+   "comp_auction_close_date": "DATE",
+   "issue_date": "DATE"
+  },
+  "dataFormats": {
+   "record_date": "YYYY-MM-DD",
+   "security_type": "String",
+   "security_term": "String",
+   "reopening": "String",
+   "cusip": "String",
+   "offering_amt": "$10.20",
+   "announcemt_date": "YYYY-MM-DD",
+   "comp_auction_close_date": "YYYY-MM-DD",
+   "issue_date": "YYYY-MM-DD"
+  },
+  "count": 4,
+  "total-count": 4,
+  "total-pages": 1
+ },
+ "note": "trimmed sample of upcoming_auctions_v2 (Fiscal Data, read 2026-11-24)"
+}

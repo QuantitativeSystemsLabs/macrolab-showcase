@@ -1,0 +1,23 @@
+<nav class="workbench ml-nav" aria-label="MacroLab">
+      <a class="lab-name" href="/">MacroLab</a>
+      <ul class="labs">
+        <li>{{home}}</li>
+        <li>{{curves}}</li>
+        <li>{{calendar}}</li>
+        <li>{{factors}}</li>
+      </ul>
+      <details class="ml-research" id="ml-research">
+        <summary class="{{research_class}}" aria-label="Research menu: H-001 null tests and Manager Attribution">Research</summary>
+        <ul class="ml-research-menu">
+          <li>{{h001}}</li>
+          <li>{{fund}}</li>
+        </ul>
+      </details>
+      <span class="ml-status">
+        <span class="ml-dot" id="ml-dot" data-state="unknown" role="img" aria-label="Data freshness: checking" title="Checking data freshness"></span>
+        <button type="button" class="pin-btn ml-refresh" id="ml-refresh">Refresh now</button>
+      </span>
+      <p class="caption ml-refresh-msg" id="ml-refresh-msg" aria-live="polite"></p>
+    </nav>
+    <script type="module" src="/static/js/nav.js"></script>
+    <script type="module" src="/static/js/glossary.js"></script>

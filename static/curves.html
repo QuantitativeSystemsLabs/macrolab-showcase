@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rates · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/curves.css">
+</head>
+<body>
+  <main class="sheet cv-sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Rates</h1>
+        <p class="subtitle">End-of-day curves as each official source publishes them</p>
+      </div>
+      <div class="controls">
+        <div class="control">
+          <span class="control-label">Date</span>
+          <div class="date-nav">
+            <button type="button" id="cv-prev" class="nav-btn" aria-label="Previous business day">‹</button>
+            <input type="date" id="cv-date" aria-label="Curve date">
+            <button type="button" id="cv-next" class="nav-btn" aria-label="Next business day">›</button>
+            <button type="button" id="cv-pin" class="pin-btn">Pin</button>
+            <button type="button" id="cv-copy" class="pin-btn" title="Copy a link to this view (date, pins, overlays, hidden charts, basis, spread pairs)">Copy link</button>
+            <button type="button" id="cv-readings" class="pin-btn" aria-controls="cv-panel" aria-expanded="false" title="Upcoming events, auctions and the latest macro readings as known on the page date">Readings for the page date ▸</button><span class="caption cv-readings-hint">opens the latest readings as known on the page date</span>
+          </div>
+          <span class="copy-status" id="cv-copy-status" role="status" aria-live="polite"></span>
+          <input type="text" id="cv-copy-field" class="copy-field" readonly hidden aria-label="Link to this view">
+        </div>
+        <label class="control">
+          <span class="control-label">Overlay the curve from</span>
+          <select id="cv-overlay" aria-label="Overlay an earlier curve">
+            <option value="off">Off</option>
+            <option value="1W">1 week earlier</option>
+            <option value="1M">1 month earlier</option>
+            <option value="3M">3 months earlier</option>
+            <option value="1Y">1 year earlier</option>
+          </select>
+        </label>
+        <label class="control control-check">
+          <span class="control-label">Overlay</span>
+          <span class="check"><input type="checkbox" id="cv-policy"> Policy rate</span>
+          <span class="check"><input type="checkbox" id="cv-cpi"> CPI</span>
+          <span class="check"><input type="checkbox" id="cv-real"> Real yield</span>
+          <select id="cv-cpi-mode" aria-label="CPI value" disabled><option value="as-known">as known</option><option value="revised">revised</option></select>
+          <span class="pins-too" id="cv-ovd" role="group" aria-label="Overlays for these dates" title="Draw the overlays for the ticked dates: the page date and any pinned date"></span>
+        </label>
+      </div>
+    </header>
+
+    <nav class="cv-toc" id="cv-toc" aria-label="Sections on this page">
+      <a href="#curves">Curves</a><a href="#macro">Macro comparison</a><a href="#comparison">Comparison</a><a href="#spreads">Spreads</a><a href="#policy">Policy rates</a><a href="#real">Real yields and breakevens</a><a href="#slopes">Slopes</a><a href="#liquidity">Liquidity and credit</a><a href="#history">Long history</a>
+    </nav>
+    <p class="cv-strip" id="cv-strip" hidden></p>
+    <p class="cv-fresh" data-fresh="calendar"></p>
+    <details class="how disc" data-disc="sec-curves"><summary>Methodology</summary><p class="caption" id="cv-note">Each chart shows exactly what its source publishes, in percent (hover or tap for exact values), labelled with its curve type, source and the curve's own date. When a country has no data on the chosen date, its nearest earlier date is used and shown. The comparison and spreads below put the curves on one basis. "End of day" means different closing times in New York, London, Frankfurt, Paris, Milan and Tokyo.</p></details>
+    <div class="cv-pins" id="cv-pins" aria-live="polite"></div>
+    <p class="caption" id="cv-pin-note"></p>
+    <div class="cv-show" id="cv-show" role="group" aria-label="Show or hide country charts"></div>
+    <details class="cv-panel" id="cv-panel" aria-label="Upcoming events and latest readings">
+      <summary>Upcoming and latest</summary>
+      <div class="cv-panel-body" id="cv-panel-body"><p class="caption">Loading…</p></div>
+    </details>
+    <span class="cv-anchor" id="curves"></span>
+    <section class="cv-grid" id="cv-grid" aria-label="Yield curves by country"></section>
+    <p class="error" id="error" hidden></p>
+
+    <section class="cv-section" id="macro" aria-labelledby="macro-title">
+      <details class="mc-disc disc" id="mc-disc" data-disc="sec-macro-compare">
+        <summary><h2 class="cv-section-title" id="macro-title">Macro comparison</h2></summary>
+        <p class="caption">Any two of the United States, the United Kingdom, Germany, France, Italy, Japan and the euro area, on the page date, with the difference A − B in percentage points; each country's own macro panel sits under its curve chart.</p>
+        <div id="mc-body"><p class="caption">Loading…</p></div>
+        <div id="mc-ea"></div>
+      </details>
+    </section>
+
+    <section class="cv-section" id="comparison" aria-labelledby="cmp-title">
+      <h2 class="cv-section-title" id="cmp-title">Comparison: zero-coupon rates, annual compounding</h2>
+      <details class="how disc" data-disc="sec-comparison"><summary>Methodology</summary><p class="caption">One basis for every curve, on the date chosen above (each country's nearest earlier date if it has none). US and Japan are bootstrapped from par yields (monotone cubic interpolation, PCHIP); the UK is converted from continuous compounding; Germany is used as published. Each country's convention, its source and whether it is stated, inferred or approximate are listed under the chart.</p></details>
+      <div class="cmp-pin-row">
+        <button type="button" id="cmp-pin" class="pin-btn">Pin comparison date</button>
+        <span class="cv-pins" id="cmp-pins" aria-live="polite"></span>
+        <span class="caption" id="cmp-pin-note"></span>
+      </div>
+      <div id="cmp-body"><p class="caption">Loading…</p></div>
+    </section>
+
+    <section class="cv-section" id="spreads" aria-labelledby="spr-title">
+      <h2 class="cv-section-title" id="spr-title">Spreads over time</h2>
+      <div class="spr-controls">
+        <div class="cv-range" id="spr-range" role="group" aria-label="Range"></div>
+        <label class="control-inline"><input type="checkbox" id="spr-30"> Show 30-year</label>
+      </div>
+      <div class="spr-grid" id="spr-grid"></div>
+      <details class="how disc" data-disc="sec-spreads"><summary>Methodology</summary><p class="caption">Spreads in basis points (bp), first country minus second, on the comparison basis. Only dates both countries publish are used; nothing is carried forward. "End of day" means a different closing time in New York, London, Frankfurt and Tokyo; a same-date spread mixes closing times a few hours apart. France: 11:00 Paris fixing; Germany: Bundesbank end of day.</p></details>
+    </section>
+
+    <section class="cv-section" aria-labelledby="mon-title">
+      <h2 class="cv-section-title" id="mon-title">Monthly spreads to Germany: France and Italy</h2>
+      <div class="spr-controls"><div class="cv-range" id="mon-range" role="group" aria-label="Range"></div></div>
+      <div class="spr-grid" id="mon-grid"></div>
+      <details class="how disc" data-disc="sec-monthly-source"><summary>Source <span class="fresh-dot fresh-grey" data-fresh-dot="ecb_irs" role="img" aria-label="freshness not loaded"></span></summary><p class="cv-fresh" data-fresh="ecb_irs"></p><p class="caption">Source: ECB, long-term interest rates for convergence purposes (IRS), monthly.</p></details>
+      <details class="how disc" data-disc="sec-monthly"><summary>Methodology</summary><p class="caption">Monthly, ECB convergence-criterion rates: the 10-year long-term interest rate for convergence purposes, as published (no compounding stated, not converted). Spread = country minus Germany on the same basis, in bp. Daily French and Italian data are not yet available. Source: ECB.</p></details>
+    </section>
+
+    <section class="cv-section" id="policy" aria-labelledby="pol-title">
+      <h2 class="cv-section-title" id="pol-title">Policy rates</h2>
+      <details class="how disc" data-disc="sec-policy"><summary>Methodology</summary><p class="caption">One long-history chart per central bank: monthly averages drawn as steps, as on macrotrends' fed funds chart; the Fed's target range is a shaded band at its exact change dates. Hover or tap for the month's values and the rate in force at month end. The "Policy rate" overlay above draws the rate in force on each curve's date (Germany, France and Italy: the ECB deposit facility rate).</p></details>
+      <div class="pol-grid" id="pol-grid"></div>
+    </section>
+
+    <section class="cv-section" id="real" aria-labelledby="be-title">
+      <h2 class="cv-section-title" id="be-title">Real yields and breakevens</h2>
+      <details class="how disc" data-disc="sec-real"><summary>Methodology</summary><p class="caption">US: par-yield breakevens, Treasury par nominal minus par real (TIPS) at the same maturity on the same date, not zero-coupon; a value only where both are published. UK: the Bank of England's RPI implied inflation spot curve, as published (zero-coupon, continuously compounded). 5 and 10 years shown; the other maturities with the buttons. The "Real yield" overlay above draws the real curve on the US and UK curve charts.</p></details>
+      <div class="hist-grid" id="be-grid"></div>
+      <h3 class="cv-sub" id="be-table-title">On the page date</h3>
+      <div class="be-tables" id="be-tables"></div>
+    </section>
+
+    <section class="cv-section" id="slopes" aria-labelledby="sl-title">
+      <h2 class="cv-section-title" id="sl-title">Slopes</h2>
+      <details class="how disc" data-disc="sec-slopes"><summary>Methodology</summary><p class="caption">2s10s (10-year minus 2-year) and 5s30s (30-year minus 5-year) in basis points, one line per country; a value only where both legs are published on the same date (gaps are breaks; the US uses Treasury's par file from 1990). The bold line is zero: below it the curve is inverted. The tables give each country's level, the change over the chosen window and its label on the page date.</p></details>
+      <div class="sl-controls" id="sl-controls"></div>
+      <div class="hist-grid sl-grid" id="sl-grid"></div>
+      <details class="sl-how"><summary>How labels work</summary><p class="caption" id="sl-how"></p></details>
+    </section>
+
+    <section class="cv-section" id="liquidity" aria-labelledby="liq-title">
+      <details class="mc-disc disc" id="liq-disc" data-disc="sec-liquidity">
+        <summary><h2 class="cv-section-title" id="liq-title">Liquidity and credit</h2></summary>
+        <p class="caption">Published series shown as published: the Federal Reserve's weekly balance sheet with the net-liquidity proxy, the daily Treasury cash balance, ON RRP and standing repo operations, and two credit spreads. Display only: nothing here enters a factor or a model.</p>
+        <div class="hist-grid" id="liq-grid"></div>
+        <details class="how disc" data-disc="sec-liquidity-method"><summary>Sources and methodology</summary>
+          <p class="caption">The net-liquidity proxy, one Wednesday's H.4.1 levels, computed when the page is read and never stored (decision 179(2)):</p>
+          <div data-where="liquidity" id="liq-formula"></div>
+          <p class="caption">Weekly and daily series are never mixed: the proxy uses only H.4.1's Wednesday levels; the daily Treasury General Account (Daily Treasury Statement) and ON RRP (New York Fed) are their own lines. The standing repo operations' daily use is the morning plus the afternoon operation (small value exercises are stored apart and not drawn); the facility took effect on 29 July 2021 and moved to full allotment on 11 December 2025. Stores: H.4.1 in millions, the Daily Treasury Statement in millions, the New York Fed in dollars, all shown in billions. Each store is local to this machine, keeps every row it has read and logs any revised value (decision 180).</p>
+          <p class="caption">Credit: the ICE BofA US High Yield Index option-adjusted spread (publisher ICE Data Indices, LLC) and Moody's seasoned Baa corporate bond yield over the 10-year Treasury (Moody's, the spread computed by the Federal Reserve Bank of St. Louis), both from FRED. Stored locally under the publishers' terms; not committed or shared (decision 179(3)). FRED keeps three years of the high-yield series; MacroLab's own history of it starts on 2023-12-05.</p>
+        </details>
+      </details>
+    </section>
+
+    <section class="cv-section" id="history" aria-labelledby="hist-title">
+      <h2 class="cv-section-title" id="hist-title">Long-history yields</h2>
+      <details class="how disc" data-disc="sec-history"><summary>Methodology</summary><p class="caption">One tenor per country over its full stored history, on the native basis (as published). Zoom with the buttons or drag the window in the small navigator under each chart. US par yields start in 1990 (Treasury's file); before that the US charts use FRED's H.15 constant-maturity yields, marked at the splice date.</p></details>
+      <div class="hist-grid" id="hist-grid"></div>
+    </section>
+  </main>
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/curves.js"></script>
+</body>
+</html>

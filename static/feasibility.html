@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feasibility calculator · Research · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/curves.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/lab4.css">
+  <link rel="stylesheet" href="/static/css/feasibility.css">
+</head>
+<body>
+  <main class="sheet l4-sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Feasibility calculator</h1>
+        <p class="subtitle">Before any data is read: can a planned test tell the claimed effect from zero with the data that
+          exists, and is the effect that would pass large enough to trade? Computed by the research kit's own module.</p>
+      </div>
+    </header>
+    <div id="fz-body">
+      <section class="fz-section" aria-labelledby="fz-h-inputs">
+        <h2 class="rg-h2" id="fz-h-inputs">Inputs</h2>
+        <div class="fz-presets" id="fz-presets"></div>
+        <p class="caption" id="fz-example-note" aria-live="polite"></p>
+        <div class="fz-inputs" id="fz-inputs"></div>
+        <button type="button" class="pin-btn" id="fz-go">Compute</button>
+      </section>
+      <section class="fz-section" aria-labelledby="fz-h-out">
+        <h2 class="rg-h2" id="fz-h-out">The module's answer</h2>
+        <div id="fz-out" aria-live="polite"></div>
+        <p class="caption" id="fz-module"></p>
+      </section>
+      <section class="fz-section" aria-labelledby="fz-h-sharpe">
+        <h2 class="rg-h2" id="fz-h-sharpe">An annual Sharpe ratio: years to detect it</h2>
+        <label class="fz-field"><span>Annual Sharpe ratio <span class="rg-unit">(per year)</span></span>
+          <input id="fz-sr" type="number" step="any" value="1.0"></label>
+        <button type="button" class="pin-btn" id="fz-sr-go">Compute</button>
+        <p id="fz-sharpe-out" aria-live="polite"></p>
+        <div id="fz-sharpe-formula"></div>
+      </section>
+      <details class="fz-section">
+        <summary>The formulas (from the module's own documentation)</summary>
+        <div id="fz-formulas"></div>
+      </details>
+    </div>
+  </main>
+  <script src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/feasibility.js"></script>
+</body>
+</html>

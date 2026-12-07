@@ -1,0 +1,50 @@
+[project]
+name = "macrolab"
+version = "0.1.0"
+description = "Local study tool for the return series of macro, managed-futures and hedge funds."
+requires-python = ">=3.14"
+# Milestone 1 needs only numpy and scipy. pandas, statsmodels, FastAPI, yfinance and the rest
+# are added in the milestone that first uses them (see docs/MacroLab_BUILD_SPEC.md).
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    # Milestone 2 (data): tables and Yahoo Finance prices. FRED downloads use Windows' built-in
+    # curl.exe (see macrolab/fetch_fred.py for why).
+    "pandas>=2.2",
+    "yfinance>=0.2.50",
+    # Milestone 3a (tear sheet): local web app, served on 127.0.0.1 only.
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+    # Milestone 5 (regression lab): OLS, Newey-West covariance, VIF.
+    "statsmodels==0.15.0",
+    # statsmodels -> formulaic asks for "wrapt>=1.17.0rc1", whose "rc" makes pip accept pre-releases
+    # (it installed 2.6.0.dev1). Pin the latest stable release instead.
+    "wrapt==2.5.2",
+    # Lab 2 (L2-1): read the Bank of England yield curve workbooks (.xlsx).
+    "openpyxl==3.1.5",
+    # Decision 98(4): read the Ministry of Finance's legacy .xls auction history files (roadmap item 17, A-3) only.
+    "xlrd==2.0.2",
+    # Brief lab4-page item 4.1: render AI Systems' guide (Markdown with tables) on the server for /lab4/guide.
+    # markdown-it-py is the CommonMark reference port in pure Python, with tables built in; its one dependency is mdurl.
+    "markdown-it-py==4.3.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx==0.28.1"]
+# Decision 82: rendering source PDFs to read tables by eye (Milestone 6 source checks only; never used by an importer)
+pdf = ["pypdfium2==5.15.2"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["macrolab", "macrolab.sources", "macrolab.importers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Decision 131(1)(c): headless-browser tests (the R5 math guard) are left out of the default run; run them with
+# `pytest -m browser` (or `python tools/math_guard.py`) in every browser check and close hub.
+markers = ["browser: needs a headless Brave and a local server; deselected by default (run with -m browser)",
+           "lab4_live: checks the live pre-registration in ai-systems against the pinned hash; deselected by default (run with -m lab4_live)"]
+addopts = "-m \"not browser and not lab4_live\""

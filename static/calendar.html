@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release Monitor · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/calendar.css">
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Release Monitor</h1>
+        <p class="subtitle">Scheduled releases, speeches and sovereign auctions, New York time</p>
+        <p class="cal-fresh" id="cal-fresh"></p>
+        <p class="cal-fresh" id="cal-fresh-auctions"></p>
+        <p class="cal-fresh" id="cal-fresh-auctions-jp"></p>
+        <p class="cal-fresh" id="cal-fresh-auctions-de"></p>
+      </div>
+      <div class="controls">
+        <div class="control">
+          <span class="control-label">Week</span>
+          <div class="date-nav">
+            <button type="button" id="cal-prev" class="nav-btn" aria-label="Previous week">‹</button>
+            <input type="date" id="cal-date" aria-label="Show the week holding this date">
+            <button type="button" id="cal-next" class="nav-btn" aria-label="Next week">›</button>
+          </div>
+          <span id="cal-week" class="cal-week">—</span>
+          <span id="cal-week-note" class="caption cal-week-note"></span>
+        </div>
+        <div class="control">
+          <span class="control-label">Actuals</span>
+          <button type="button" id="cal-refresh" class="nav-btn cal-refresh"
+                  title="Read the Forex Factory calendar page once for actual values (at most one read every 10 s)">Refresh</button>
+          <span id="cal-refresh-result" class="caption cal-refresh-result" role="status"></span>
+        </div>
+      </div>
+    </header>
+
+    <section class="cal-filters" aria-label="Filters">
+      <fieldset id="f-currency"><legend>Currency</legend></fieldset>
+      <fieldset id="f-impact"><legend>Impact</legend></fieldset>
+      <fieldset id="f-type"><legend>Type</legend></fieldset>
+      <fieldset id="f-country"><legend>Country within EUR</legend></fieldset>
+      <fieldset id="f-auction"><legend>Auction country</legend></fieldset>
+    </section>
+
+    <p id="cal-status" class="caption" role="status"></p>
+
+    <section aria-labelledby="h-today">
+      <h2 id="h-today" class="cal-h">Today and tomorrow</h2>
+      <div id="cal-today"></div>
+    </section>
+
+    <section aria-labelledby="h-week">
+      <h2 id="h-week" class="cal-h">The week</h2>
+      <div id="cal-weekview"></div>
+    </section>
+
+    <details class="how disc" data-disc="cal-source"><summary>Source</summary>
+    <p id="cal-credit" class="provenance"></p>
+    <p class="provenance">Forecast and previous as published in the weekly export. Actual, revised previous and the
+      better/worse colour come from the Forex Factory calendar page (decision 110; personal use): read by Refresh, by
+      the release watch while the server runs, and once when a page loads after a release. Surprise = actual − forecast,
+      at the forecast's decimals. ✓ / ≠ compare the actual with MacroLab's official value for linked events (hover for
+      the basis and source). Times are New York time; hover a time for the original time and offset.</p>
+    </details>
+  </main>
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/calendar.js"></script>
+</body>
+</html>

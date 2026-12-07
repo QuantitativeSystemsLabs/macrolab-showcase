@@ -1,0 +1,238 @@
+/* Lab 3, L3-1 (decision 116): /factors. House style (Section 7; decisions 107–108). */
+.fx-sheet { max-width: 1700px; }
+.fx-sticky { position: sticky; top: 0; z-index: 6; background: var(--bg); padding-bottom: 6px; border-bottom: 1px solid var(--hair); }
+.fx-sticky .cv-toc { position: static; border-bottom: 0; margin: 0; }
+.fx-controls { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font: 400 12.5px/1.5 var(--sans); }
+.fx-controls select, .fx-controls input { font: 400 12.5px var(--sans); }
+.fx-controls input[type=number] { width: 6em; }
+.fx-group label { margin-right: 6px; }
+.fx-excl { flex-basis: 100%; }
+.fx-excl summary { cursor: pointer; }
+.fx-excl-list { margin: 6px 0; padding-left: 18px; }
+.fx-excl-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fx-section { scroll-margin-top: 120px; margin: 22px 0; }
+.fx-h3 { font: 600 13px/1.4 var(--sans); margin: 16px 0 6px; }
+.fx-table { border-collapse: collapse; font: 400 12.5px/1.4 var(--sans); }
+.fx-table th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--hair); padding: 4px 10px 4px 0; }
+.fx-table td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.fx-table .num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.fx-labels { color: var(--muted); font-size: 11.5px; }
+.fx-stale td { color: var(--neg); }
+.fx-notes { display: flex; flex-direction: column; gap: 2px; }
+.fx-note { display: block; }
+.fx-banner { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid #C08A3E; background: #EFEAE5;
+  font: 600 12.5px/1.5 var(--sans); }
+.fx-absent { font: 400 13px/1.5 var(--sans); }
+.fx-off { opacity: 0.55; }
+.fx-geo-pickers { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 6px 0; font: 400 12.5px var(--sans); }
+.fx-geo-view { margin: 8px 0; max-width: 100%; overflow: hidden; }
+.fx-geo-view canvas { display: block; border: 1px solid var(--hair); cursor: grab; }
+.fx-compass { display: block; border: 1px solid var(--hair); background: var(--bg); }
+.fx-compass .fx-ax { stroke: var(--chart-ink, var(--ink)); stroke-width: 1; }
+.fx-compass .fx-gridline { stroke: var(--hair); stroke-width: 1; }
+.fx-compass text { font: 400 11px var(--sans); fill: var(--chart-ink, var(--ink)); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.fx-compass .fx-pt { fill: #0B3D91; }
+.fx-compass .fx-pt-exact { fill: #C2410C; }
+.fx-compass .fx-book { stroke: #844C4C; stroke-width: 2.5; }
+.fx-key-sw { display: inline-block; width: 18px; height: 4px; vertical-align: middle; margin: 0 4px 0 10px; }
+#fx-geo-tabs .pin-btn[aria-pressed="true"], #fx-geo-scale .pin-btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+/* 151(4): the Betas switch shows its active mode, as S | M | L does */
+#fx-geo-beta .pin-btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.fx-geo-title { font: 600 13px/1.4 var(--sans); margin: 8px 0 4px; max-width: 90ch; }
+.fx-compass text.fx-val { font-size: 10.5px; }
+.fx-shock-list { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 400 12.5px/1.8 var(--sans); }
+.fx-shock input[type=number] { width: 5.5em; }
+.fx-shock-on { font-weight: 600; }
+#fx-mode3 label, #stress label { margin-right: 10px; font: 400 12.5px var(--sans); }
+#fx-mode3 input, #fx-acct, #fx-hacct { width: 7em; }
+#fx-modes .pin-btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.fx-total td { font-weight: 600; border-top: 1px solid var(--ink); }
+.fx-flag td { color: var(--neg); }
+.fx-rc-row { display: grid; grid-template-columns: 4em minmax(80px, 320px) auto; gap: 8px; align-items: center; font: 400 12.5px/1.6 var(--sans); }
+.fx-rc-key { font-family: var(--mono); }
+.fx-rc-track { background: var(--hair); height: 8px; position: relative; display: block; }
+.fx-rc-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.fx-rc-bar.neg { background: var(--muted); }
+.fx-rc-bar.fx-pctl { background: #0C4B8D; }
+.fx-rc-val { font-family: var(--mono); font-size: 12px; }
+/* 118(4)-(6): the matrix. Cells are sized in px by the page (S, M, L); the number inside scales with its cell (a stated
+   exception to 107 A7); the row and column labels keep the house size. */
+.fx-heat { border-collapse: collapse; table-layout: fixed; font: 400 11.5px/1.3 var(--mono); }
+.fx-heat th { font: 500 11.5px/1.3 var(--mono); color: var(--chart-ink, var(--ink)); padding: 2px 6px; white-space: nowrap; }
+.fx-heat td { padding: 0; text-align: center; vertical-align: middle; border: 1px solid var(--bg); overflow: hidden; }
+.fx-heat td.fx-diag { color: var(--ink); }
+.fx-size { margin-left: 10px; font: 400 12px var(--sans); vertical-align: middle; }
+.fx-size .pin-btn { height: 24px; min-width: 26px; padding: 0 6px; }
+.fx-size .pin-btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.fx-picker { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font: 400 12.5px/1.6 var(--sans); margin: 4px 0 8px; }
+.fx-picker label { white-space: nowrap; }
+/* The 13 instrument boxes wrap at phone width (they had no break between labels, so the row widened the page). */
+.fx-picker > span { display: inline-flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; max-width: 100%; }
+.fx-heat-key { display: flex; align-items: center; gap: 8px; margin: 8px 0; font: 400 11.5px var(--sans); color: var(--chart-ink, var(--ink)); }
+.fx-heat-key .fx-key-bar { display: block; width: 220px; height: 12px; border: 1px solid var(--hair); }
+.fx-key-scale { display: inline-flex; flex-direction: column; width: 220px; }
+.fx-key-ticks { display: flex; justify-content: space-between; font-family: var(--mono); }
+/* Regime bars by size: S narrow, M a little wider than before, L the full sheet width. */
+.fx-regime[data-size="S"] .fx-rc-row { grid-template-columns: 4em minmax(80px, 200px) auto; }
+.fx-regime[data-size="M"] .fx-rc-row { grid-template-columns: 4em minmax(80px, 440px) auto; }
+.fx-regime[data-size="L"] .fx-rc-row { grid-template-columns: 4em minmax(80px, 1fr) minmax(22em, auto); }
+.fx-regime[data-size="L"] .fx-rc-track { height: 12px; }
+@media (max-width: 640px) { .fx-rc-row { grid-template-columns: 3em 1fr; } .fx-rc-val { grid-column: 1 / -1; } }
+/* 127 (readability R1–R4): every section a drawer, closed on load; a one-line status in the summary; prose capped at
+   about 75 characters; numbers in label·value tables; method and notes in a closed drawer under each view. */
+.fx-drawer > summary { display: flex; align-items: baseline; gap: 14px; cursor: pointer; list-style: none; padding: 4px 0;
+  border-bottom: 1px solid var(--hair); }
+.fx-drawer > summary::-webkit-details-marker { display: none; }
+.fx-drawer > summary::before { content: "▸"; font: 400 13px var(--sans); color: var(--muted); width: 1em; }
+.fx-drawer[open] > summary::before { content: "▾"; }
+.fx-drawer > summary .cv-h { display: inline; margin: 0; border: 0; padding: 0; }
+.fx-status { font: 400 12.5px/1.4 var(--sans); color: var(--chart-ink, var(--ink)); }
+.fx-body { padding: 8px 0 4px 1.4em; }
+.fx-prose, .fx-note, .fx-mode-label { max-width: 75ch; }
+#fx-mode-label { max-width: 75ch; }
+.fx-kv { margin: 6px 0; }                                        /* 139(5)(b): width from the shared table rule */
+.fx-kv th { color: var(--chart-ink, var(--ink)); font-weight: 400; padding-right: 24px; }
+.fx-kv td.num { text-align: right; }
+.fx-window { margin: 6px 0 2px; }
+.fx-method { margin: 6px 0; font: 400 12.5px/1.5 var(--sans); }
+.fx-method > summary { cursor: pointer; color: var(--chart-ink, var(--ink)); }
+.fx-method .fx-note { margin: 2px 0; }
+.fx-tex { margin: 6px 0; overflow-x: auto; max-width: 100%; }
+/* 161: the one visible sentence under a heading, and the short lists inside the "How to read" drawers */
+.fx-lead { max-width: 75ch; color: var(--ink); margin: 0 0 8px; }
+.fx-howto-list { margin: 4px 0; padding-left: 1.2em; max-width: 75ch; }
+.fx-howto-list li { margin: 2px 0; }
+.fx-trend-dot { text-align: center; color: var(--muted); cursor: help; }
+.fx-worked { font: 500 13px/1.5 var(--mono); margin: 6px 0 10px; }
+#fx-factor-method-rows td { font-size: 12px; }.fx-table th.num { font-family: var(--sans); white-space: normal; }
+/* 128 B3–B5: the compass labels (hover-only above 8 points), the ranked strip, legend toggles, the 3D hover tip. */
+.fx-compass .fx-lab-hover { opacity: 0; }
+.fx-compass .fx-ptg:hover .fx-lab-hover { opacity: 1; }
+.fx-compass .fx-se { stroke: #0B3D91; stroke-width: 2; }
+.fx-compass .fx-quad { font-size: 10.5px; fill: var(--muted); }
+/* 134(2): the book's factor-exposure bars, centred on 0. */
+.fx-fb { max-width: 75ch; margin: 10px 0; }
+.fx-fb-row { display: grid; grid-template-columns: 8em minmax(120px, 360px) 6em; gap: 8px; align-items: center; font: 400 12.5px/1.6 var(--sans); }
+.fx-fb-track { background: var(--hair); height: 9px; position: relative; display: block; }
+.fx-fb-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--chart-ink, var(--ink)); }
+.fx-fb-bar { position: absolute; top: 0; bottom: 0; }
+.fx-fb-bar.pos { background: #0B3D91; }
+.fx-fb-bar.neg { background: #C2410C; }
+.fx-fb-val { font-family: var(--mono); font-size: 12px; text-align: right; }
+.fx-leg-btn { font: inherit; background: none; border: 1px solid var(--hair); border-radius: 3px; padding: 1px 6px; margin: 2px 4px 2px 0; cursor: pointer; }
+.fx-leg-btn[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+.fx-3d-tip { position: absolute; background: #fff; border: 1px solid var(--hair); padding: 3px 7px; font: 400 12px var(--sans); pointer-events: none; white-space: nowrap; }
+#fx-hyp-size-toggle .pin-btn[aria-pressed="true"], #fx-geo-presets .pin-btn:focus { border-color: var(--ink); font-weight: 600; }
+/* 132(1)-(2): the exact-map note under a row's name; hollow compass markers. */
+.fx-row-note { display: block; max-width: 60ch; font: 400 11.5px/1.4 var(--sans); color: var(--chart-ink, var(--ink)); }
+/* 133(3): Mode 1's "Beta used (t)": one line per shocked factor, wrapping within the column (R1). */
+.fx-beta-used { max-width: 34ch; white-space: normal; }
+.fx-beta-line { display: block; font: 400 12px/1.4 var(--mono); }
+.fx-compass .fx-pt-hollow { fill: none; stroke: #C2410C; stroke-width: 1.8; }
+/* 135(4): the page-level account value; the note follows the scope line with a separator. */
+#fx-acct-note:not(:empty)::before { content: "· "; }
+
+/* Decision 136: the page-level factor set and the Regression model (exposures) section. */
+.fx-fs-wrap { display: inline-block; max-width: 100%; }
+.fx-fs-box { display: inline-block; white-space: nowrap; margin-right: 6px; }
+.fx-model-line { font-weight: 600; margin: 0 0 6px; }
+.fx-eq { margin: 10px 0 4px; max-width: 100%; overflow-x: auto; }
+.fx-scroll { max-width: 100%; overflow-x: auto; }
+.fx-eq .fx-tex { margin: 6px 0; }
+.fx-eq-narrow { display: none; }
+.fx-eq-fit { margin: 2px 0 10px; }
+.fx-sym { white-space: nowrap; }
+.fx-fit .rg-scatter svg { max-width: 100%; height: auto; }
+@media (max-width: 640px) {
+  .fx-eq-wide { display: none; }
+  .fx-eq-narrow { display: block; }
+}
+
+/* 145(6): the top bar's labelled groups, one per line; at 390 px every control wraps inside its group */
+.fx-controls { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
+.fx-cgroup { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.fx-glabel { font: 700 11px/1.4 var(--sans, sans-serif); text-transform: uppercase; letter-spacing: .04em;
+  color: var(--chart-ink, #4A443F); min-width: 4.5em; }
+.fx-cgroup > * { min-width: 0; }
+.fx-cgroup .caption { margin: 0; }
+.fx-cgroup .fx-excl { flex-basis: auto; }
+.fx-regime-ctl { margin: 0 0 8px; }
+.fx-fs-wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 6px 0 8px; }
+.fx-holdings-line { max-width: 90ch; }
+@media (max-width: 600px) {
+  .fx-sticky { position: static; }   /* 145(6): in portrait the stacked groups scroll with the page */
+  .fx-cgroup label, .fx-cgroup .fx-switch { white-space: normal; }
+  .fx-acct-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+}
+
+/* 151(3): the section links and the model bar stay at the top while scrolling; anchored sections sit below them
+   (--fx-sticky-h is measured by the page). At phone width the links scroll with the page and the bar collapses to one
+   row, "Model: NQ · 1 of 7 ▾", that opens the controls. */
+.fx-toc { position: sticky; top: 0; z-index: 7; margin: 0; }
+.fx-modelbar { position: sticky; top: var(--fx-toc-h, 0px); z-index: 6; background: var(--bg); padding: 4px 0 6px;
+  border-bottom: 1px solid var(--hair); margin: 0 0 8px; font: 400 12.5px/1.5 var(--sans); }
+.fx-mb-toggle { display: none; }
+.fx-mb-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.fx-mb-body select { font: 400 12.5px var(--sans); }
+.fx-modelbar .fx-fs-wrap { margin: 0; }
+.fx-mb-count { color: var(--muted); }
+.fx-chain { margin: 4px 0 0; font: 400 12px/1.5 var(--sans); color: var(--muted); }
+.fx-chain-part { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--accent); }
+.fx-section { scroll-margin-top: calc(var(--fx-sticky-h, 120px) + 20px); }
+/* 151(7)(c): the input/output line under each chain section's heading, visible with the drawer closed */
+.fx-drawer > summary { flex-wrap: wrap; }
+.fx-io { flex-basis: 100%; padding-left: 1.4em; font: 400 12px/1.45 var(--sans); color: var(--muted); max-width: 90ch; }
+.fx-book-src { margin: 0 0 6px; }
+@media (max-width: 600px) {
+  .fx-toc { position: static; }
+  .fx-modelbar { top: 0; padding: 2px 0 4px; }
+  .fx-mb-toggle { display: inline-block; }
+  .fx-modelbar:not(.fx-mb-open) .fx-mb-body, .fx-modelbar:not(.fx-mb-open) .fx-chain { display: none; }
+}
+
+/* 151(1): the Regression model's four blocks, each with its heading, separated by a rule */
+.fx-block { border-top: 1px solid var(--hair); padding-top: 8px; margin-top: 14px; }
+.fx-eq-sub { margin: 6px 0 0; }
+.fx-eq-day { overflow-x: auto; }
+.fx-wd-line { margin: 4px 0 0; }
+.rg-scatter circle.pt[data-i] { cursor: pointer; }
+.rg-scatter circle.pt-picked { fill: var(--ink); stroke: var(--accent); stroke-width: 2; r: 4.5; }
+
+/* 152(5): the window and frequency in the model bar */
+.fx-mb-window { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.fx-mb-window input[type=number] { width: 6em; }
+.fx-modelbar .fx-group { display: inline-flex; gap: 8px; }
+/* 152(7): the thin-tail note line under a historical VaR or ES */
+.fx-thin-note { display: block; font: 400 11px/1.3 var(--sans); color: var(--muted); white-space: nowrap; }
+
+/* 153(1): the bar's marker when the sample is not the default */
+.fx-mb-excl { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--accent); }
+
+/* 154(5): the CTA trend state card */
+.fx-trend-table td, .fx-trend-table th { padding-right: 8px; }
+.fx-trend-sector td { font-weight: 600; }
+.fx-trend-comp { white-space: nowrap; }
+.fx-trend-track { display: inline-block; position: relative; width: 64px; height: 8px; background: var(--hair); vertical-align: middle; margin-right: 6px; }
+.fx-trend-bar { position: absolute; top: 0; bottom: 0; }
+.fx-trend-bar.pos { background: #0B3D91; }
+.fx-trend-bar.neg { background: #C2410C; }
+.fx-trend-val { font-family: var(--mono); }
+.fx-trend-chart .tick { font: 400 10.5px var(--mono); fill: var(--chart-ink); }
+#fx-trend-sectors .pin-btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+@media (max-width: 600px) {
+  .fx-trend-table { font-size: 11px; }
+  .fx-trend-table td, .fx-trend-table th { padding-right: 4px; }
+  .fx-trend-track { width: 36px; margin-right: 3px; }
+}
+
+/* 155(4): a swatch of its line on each trend-chart toggle */
+.fx-swatch { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 3px solid var(--ink); }
+
+/* 172(3): the covariance pair */
+.fx-heat-cell.fx-pair-cell { outline: 3px solid var(--ink); outline-offset: -3px; }
+.fx-heat-cell:not(.fx-diag) { cursor: pointer; }
+.fx-pair-picker { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 10px 0 4px; }
+/* decision 183: the Rolling betas section */
+.fx-roll-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.fx-roll-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-roll-leg[aria-pressed="false"] { opacity: 0.45; }

@@ -1,0 +1,91 @@
+{
+  "_about": "Hand-checked links from release-calendar events to MacroLab's stored data (build spec decision 61). Keyed by exact (currency, title); only titles seen in a stored week are added. kind 'exact': the same statistic, publisher and measure as the stored series, so MacroLab's value released on the event date is shown as the actual. kind 'related': a link to the panel only, no value. Fields: area, panel, row (a row of that area's macro panel), series (exact only), measure, ref_lag (exact only), feed_previous (exact only, required: what the feed's 'previous' refers to: 'prior period', 'same period, flash', 'same period, earlier estimate' or 'prior decision'; decision 62(2)), reason.",
+  "entries": [
+    {
+      "currency": "GBP", "title": "CPI y/y", "kind": "exact", "area": "uk", "panel": "macro", "row": "cpi",
+      "series": "ons:D7G7", "measure": "y/y as published", "ref_lag": "previous month",
+      "feed_previous": "prior period",
+      "reason": "ONS CPI 12-month rate, all items (D7G7, MM23), published about mid-month for the previous month; the ONS release on the event date holds it."
+    },
+    {
+      "currency": "GBP", "title": "Core CPI y/y", "kind": "exact", "area": "uk", "panel": "macro", "row": "core_cpi",
+      "series": "ons:DKO8", "measure": "y/y as published", "ref_lag": "previous month",
+      "feed_previous": "prior period",
+      "reason": "ONS CPI excluding energy, food, alcohol and tobacco, 12-month rate (DKO8, MM23), released with headline CPI."
+    },
+    {
+      "currency": "GBP", "title": "Unemployment Rate", "kind": "exact", "area": "uk", "panel": "macro", "row": "unemployment",
+      "series": "ons:MGSX", "measure": "level as published", "ref_lag": "three months back",
+      "feed_previous": "prior period",
+      "reason": "ONS Labour Force Survey ILO rate, 16 and over, SA (MGSX, LMS); a three-month average whose latest period is three months before the release month in 126 of 129 stored versions."
+    },
+    {
+      "currency": "GBP", "title": "Claimant Count Change", "kind": "related", "area": "uk", "panel": "macro", "row": "unemployment",
+      "reason": "Claimant count (people claiming unemployment-related benefits), a change in thousands: a different statistic from the ILO unemployment rate MacroLab stores."
+    },
+    {
+      "currency": "GBP", "title": "RPI y/y", "kind": "related", "area": "uk", "panel": "macro", "row": "cpi",
+      "reason": "Retail Prices Index, a different index from CPI; MacroLab stores CPI only."
+    },
+    {
+      "currency": "EUR", "title": "Final CPI y/y", "kind": "exact", "area": "ea", "panel": "macro", "row": "cpi",
+      "series": "eurostat:hicp_first_released:TOTAL:FIN", "measure": "y/y as published", "ref_lag": "previous month",
+      "feed_previous": "same period, flash",
+      "reason": "Euro-area HICP all items, annual rate: Eurostat's full (final) release for the previous month, stored as first released (prc_hicp_fpd FIN)."
+    },
+    {
+      "currency": "EUR", "title": "Final Core CPI y/y", "kind": "exact", "area": "ea", "panel": "macro", "row": "core_cpi",
+      "series": "eurostat:hicp_first_released:TOT_X_NRG_FOOD:FIN", "measure": "y/y as published", "ref_lag": "previous month",
+      "feed_previous": "same period, flash",
+      "reason": "Euro-area HICP excluding energy, food, alcohol and tobacco (Eurostat's core measure, TOT_X_NRG_FOOD), full release for the previous month (prc_hicp_fpd FIN)."
+    },
+    {
+      "currency": "JPY", "title": "Prelim GDP q/q", "kind": "related", "area": "jp", "panel": "macro", "row": "gdp",
+      "reason": "Cabinet Office preliminary estimate; MacroLab's Japanese GDP comes from OECD editions (another publisher, q/q computed from levels), so no value is shown."
+    },
+    {
+      "currency": "JPY", "title": "National Core CPI y/y", "kind": "related", "area": "jp", "panel": "macro", "row": "cpi",
+      "reason": "Japan's core CPI excludes fresh food; MacroLab stores the OECD's headline CPI (ending 2021-06)."
+    },
+    {
+      "currency": "USD", "title": "Core PCE Price Index m/m", "kind": "exact", "area": "us", "panel": "macro", "row": "core_pce",
+      "series": "fred:PCEPILFE", "measure": "m/m from index", "ref_lag": "previous month",
+      "feed_previous": "prior period",
+      "reason": "BEA PCE price index excluding food and energy (PCEPILFE, NIPA T20804 line 25), month-on-month % change from the index levels, for the previous month (decision 109(4b)); compared at the feed's decimals."
+    },
+    {
+      "currency": "USD", "title": "Prelim GDP q/q", "kind": "exact", "area": "us", "panel": "macro", "row": "gdp",
+      "series": "fred:A191RL1Q225SBEA", "measure": "q/q SAAR as published", "ref_lag": "quarter just ended",
+      "feed_previous": "same period, earlier estimate",
+      "reason": "BEA real GDP, percent change at a seasonally adjusted annual rate (A191RL1Q225SBEA, NIPA T10101 line 1): the second estimate of the quarter just ended; the feed's previous is that quarter's advance estimate (decision 109(4b))."
+    },
+    {
+      "currency": "USD", "title": "Unemployment Claims", "kind": "related", "area": "us", "panel": "macro", "row": "unemployment",
+      "reason": "Weekly initial jobless claims (Department of Labor), a different statistic from the monthly unemployment rate (UNRATE) MacroLab stores."
+    },
+    {
+      "currency": "USD", "title": "Unemployment Rate", "kind": "exact", "area": "us", "panel": "macro", "row": "unemployment",
+      "series": "fred:UNRATE", "measure": "level as published", "ref_lag": "previous month", "feed_previous": "prior period",
+      "reason": "BLS civilian unemployment rate, seasonally adjusted (LNS14000000, stored as UNRATE), released in the Employment Situation for the previous month (decision 166)."
+    },
+    {
+      "currency": "EUR", "title": "CPI Flash Estimate y/y", "kind": "exact", "area": "ea", "panel": "macro", "row": "cpi",
+      "series": "eurostat:hicp_first_released:TOTAL:FLS", "measure": "y/y as published", "ref_lag": "previous month", "feed_previous": "prior period",
+      "reason": "Euro-area HICP all items, annual rate: Eurostat's flash estimate for the previous month, stored as first released (prc_hicp_fpd FLS); the feed's previous is the prior month's final (decision 166)."
+    },
+    {
+      "currency": "EUR", "title": "Core CPI Flash Estimate y/y", "kind": "exact", "area": "ea", "panel": "macro", "row": "core_cpi",
+      "series": "eurostat:hicp_first_released:TOT_X_NRG_FOOD:FLS", "measure": "y/y as published", "ref_lag": "previous month", "feed_previous": "prior period",
+      "reason": "Euro-area HICP excluding energy, food, alcohol and tobacco (TOT_X_NRG_FOOD), flash estimate for the previous month (prc_hicp_fpd FLS) (decision 166)."
+    },
+    {
+      "currency": "EUR", "title": "Unemployment Rate", "kind": "exact", "area": "ea", "panel": "macro", "row": "unemployment",
+      "series": "eurostat:unemployment_vintages", "measure": "level as published", "ref_lag": "month ended 27+ days before", "feed_previous": "prior period",
+      "reason": "Euro-area ILO unemployment rate, seasonally adjusted (Eurostat ei_lm_m_vtg, geo EA), the vintage released on the event date; its month is the latest that ended at least 27 days before the release (290 of 292 stored vintages; decisions 62(4), 166)."
+    },
+    {
+      "currency": "JPY", "title": "Unemployment Rate", "kind": "related", "area": "jp", "panel": "macro", "row": "unemployment",
+      "reason": "Statistics Bureau of Japan's rate; MacroLab stores the OECD's edition of it (current, but another publisher and about a month later, so never the release itself; as JPY Prelim GDP) (decision 166)."
+    }
+  ]
+}

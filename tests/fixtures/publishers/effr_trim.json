@@ -1,0 +1,158 @@
+{
+ "refRates": [
+  {
+   "effectiveDate": "2008-12-19",
+   "type": "EFFR",
+   "percentRate": 0.11,
+   "targetRateFrom": 0.0,
+   "targetRateTo": 0.25,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 0.5,
+   "stdDeviation": 0.08,
+   "revisionIndicator": "r"
+  },
+  {
+   "effectiveDate": "2008-12-18",
+   "type": "EFFR",
+   "percentRate": 0.11,
+   "targetRateFrom": 0.0,
+   "targetRateTo": 0.25,
+   "intraDayLow": 0.03,
+   "intraDayHigh": 0.6,
+   "stdDeviation": 0.1,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-17",
+   "type": "EFFR",
+   "percentRate": 0.12,
+   "targetRateFrom": 0.0,
+   "targetRateTo": 0.25,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 0.5,
+   "stdDeviation": 0.1,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-16",
+   "type": "EFFR",
+   "percentRate": 0.17,
+   "targetRateFrom": 0.0,
+   "targetRateTo": 0.25,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 1.0,
+   "stdDeviation": 0.17,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-15",
+   "type": "EFFR",
+   "percentRate": 0.18,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 1.0,
+   "stdDeviation": 0.2,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-12",
+   "type": "EFFR",
+   "percentRate": 0.15,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.03,
+   "intraDayHigh": 1.0,
+   "stdDeviation": 0.17,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-11",
+   "type": "EFFR",
+   "percentRate": 0.14,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 1.0,
+   "stdDeviation": 0.22,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2008-12-10",
+   "type": "EFFR",
+   "percentRate": 0.11,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.01,
+   "intraDayHigh": 1.0,
+   "stdDeviation": 0.19,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-23",
+   "type": "EFFR",
+   "percentRate": 1.05,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.94,
+   "intraDayHigh": 1.16,
+   "stdDeviation": 0.04,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-22",
+   "type": "EFFR",
+   "percentRate": 1.0,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.75,
+   "intraDayHigh": 1.06,
+   "stdDeviation": 0.03,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-21",
+   "type": "EFFR",
+   "percentRate": 1.02,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.94,
+   "intraDayHigh": 1.13,
+   "stdDeviation": 0.02,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-20",
+   "type": "EFFR",
+   "percentRate": 1.02,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.94,
+   "intraDayHigh": 1.13,
+   "stdDeviation": 0.02,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-18",
+   "type": "EFFR",
+   "percentRate": 0.99,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.88,
+   "intraDayHigh": 1.13,
+   "stdDeviation": 0.03,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-17",
+   "type": "EFFR",
+   "percentRate": 1.02,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 1.0,
+   "intraDayHigh": 1.06,
+   "stdDeviation": 0.02,
+   "revisionIndicator": ""
+  },
+  {
+   "effectiveDate": "2003-07-16",
+   "type": "EFFR",
+   "percentRate": 1.01,
+   "targetRateFrom": 1.0,
+   "intraDayLow": 0.88,
+   "intraDayHigh": 1.13,
+   "stdDeviation": 0.05,
+   "revisionIndicator": ""
+  }
+ ]
+}

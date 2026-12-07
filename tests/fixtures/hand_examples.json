@@ -1,0 +1,120 @@
+{
+  "_about": "Small series with every expected answer worked out by hand. Shared by the Python tests now and the JavaScript parity tests later. Returns are decimals.",
+
+  "four_months": {
+    "returns": [0.10, -0.20, 0.05, 0.05],
+    "periods_per_year": 12,
+    "rf_per_period": 0.01,
+    "expected": {
+      "cumulative_return": {
+        "value": -0.0298,
+        "working": "1.10 x 0.80 x 1.05 x 1.05 = 0.9702; minus 1 = -0.0298"
+      },
+      "cagr": {
+        "value": -0.086762344,
+        "working": "0.9702^(12/4) = 0.9702^3 = 0.913237656; minus 1"
+      },
+      "arithmetic_mean": {
+        "value": 0.0,
+        "working": "(0.10 - 0.20 + 0.05 + 0.05) / 4 = 0"
+      },
+      "volatility": {
+        "value": 0.135400640,
+        "working": "deviations 0.10, -0.20, 0.05, 0.05; squares 0.01 + 0.04 + 0.0025 + 0.0025 = 0.055; / (N-1 = 3) = 0.0183333; sqrt"
+      },
+      "annualized_volatility": {
+        "value": 0.469041576,
+        "working": "sqrt(12 x 0.0183333) = sqrt(0.22)"
+      },
+      "volatility_drag": {
+        "half_variance": 0.11,
+        "actual_gap": 0.086762344,
+        "working": "half of 0.22 = 0.11; actual gap = arithmetic 0 - CAGR (-0.086762) = 0.086762"
+      },
+      "sharpe_ratio": {
+        "value": -0.255840860,
+        "working": "excess = 0.09, -0.21, 0.04, 0.04; mean -0.01 x 12 = -0.12; excess std = same as raw std (rf is constant) = sqrt(0.22) annualized; -0.12 / sqrt(0.22)"
+      },
+      "sortino_ratio": {
+        "value": -0.329914440,
+        "down_periods": 1,
+        "working": "min(excess, 0) = 0, -0.21, 0, 0; squares sum 0.0441; / N = 4 -> 0.011025; sqrt = 0.105; x sqrt(12) = 0.363730670; -0.12 / 0.363730670"
+      },
+      "max_drawdown": {
+        "value": -0.20,
+        "working": "W = 100, 110, 88, 92.4, 97.02; HWM = 100, 110, 110, 110, 110; DD = 0, -0.2, -0.16, -0.118"
+      },
+      "underwater": {
+        "longest_periods": 3,
+        "ongoing": true,
+        "working": "periods 2, 3, 4 are below the 110 high-water mark and it is never regained"
+      },
+      "calmar_ratio": {
+        "value": -0.433811720,
+        "working": "-0.086762344 / 0.20"
+      },
+      "skewness_g1": {
+        "value": -1.812803,
+        "working": "m2 = 0.055/4 = 0.01375; m3 = (0.001 - 0.008 + 0.000125 + 0.000125)/4 = -0.0016875; g1 = m3 / m2^1.5 = -1.046622; G1 = g1 x sqrt(4 x 3) / 2 = g1 x 1.7320508"
+      },
+      "excess_kurtosis_g2": {
+        "value": 3.483471,
+        "working": "m4 = (0.0001 + 0.0016 + 0.00000625 + 0.00000625)/4 = 0.000428125; g2 = m4 / m2^2 - 3 = -0.735537; G2 = ((5 x g2) + 6) x 3 / (2 x 1)"
+      },
+      "var_5": {
+        "value": -0.1625,
+        "working": "sorted -0.20, 0.05, 0.05, 0.10; position (N-1) x 0.05 = 0.15; -0.20 + 0.15 x (0.05 - (-0.20)) = -0.1625"
+      },
+      "cvar_5": {
+        "value": -0.20,
+        "working": "only -0.20 is at or below -0.1625"
+      },
+      "standard_error": {
+        "value": 0.067700320,
+        "working": "0.135400640 / sqrt(4)"
+      },
+      "mean_ci_95": {
+        "low": -0.215453,
+        "high": 0.215453,
+        "working": "t(0.975, df 3) = 3.182446; 0 +/- 3.182446 x 0.0677003"
+      },
+      "autocorrelations": {
+        "values": [-0.5, -0.090909091, 0.090909091],
+        "working": "lag1: (-0.2)(0.1) + (0.05)(-0.2) + (0.05)(0.05) = -0.0275; / 0.055 = -0.5. lag2: (0.05)(0.1) + (0.05)(-0.2) = -0.005; / 0.055. lag3: (0.05)(0.1) = 0.005; / 0.055"
+      },
+      "autocorr_adjusted_variance_q3": {
+        "value": 0.015,
+        "working": "1 + 2 x [(11/12)(-0.5) + (10/12)(-0.090909) + (9/12)(0.090909)] = 1 + 2 x (-0.465909) = 0.068182 = 3/44; 12 x 0.0183333 = 0.22; 0.22 x 3/44 = 0.015"
+      },
+      "variance_squares": {
+        "groups": ["A", "A", "B", "B"],
+        "areas": {"A": 0.20, "B": 0.02},
+        "total": 0.22,
+        "working": "scale P/(N-1) = 12/3 = 4; areas 4 x (0.01, 0.04, 0.0025, 0.0025) = 0.04, 0.16, 0.01, 0.01; A = 0.20, B = 0.02; total 0.22 = annualized variance"
+      }
+    }
+  },
+
+  "two_spells": {
+    "returns": [-0.10, 0.05, 0.10, -0.02, -0.02, -0.02],
+    "dates": ["2025-01-31", "2025-02-28", "2025-03-31", "2025-04-30", "2025-05-31", "2025-06-30"],
+    "expected": {
+      "wealth": [100.0, 90.0, 94.5, 103.95, 101.871, 99.83358, 97.8369084],
+      "max_drawdown": -0.10,
+      "spells": [
+        {"start": 0, "end": 1, "periods": 2, "ongoing": false, "calendar_days": 59,
+         "working": "peak is W0 (first date stands in): 2025-01-31 to recovery 2025-03-31 = 59 days"},
+        {"start": 3, "end": 5, "periods": 3, "ongoing": true, "calendar_days": 91,
+         "working": "peak 2025-03-31 (W = 103.95) to last date 2025-06-30 = 91 days"}
+      ],
+      "working": "The deepest drawdown (-10%) is in the first spell, but the longest spell (3 periods, ongoing) is the second."
+    }
+  },
+
+  "risk_free": {
+    "dtb3_pct": 5.0,
+    "bond_equivalent": 0.051343367,
+    "monthly_per_period": 0.004181112,
+    "working": "d = 0.05; y = 365 x 0.05 / (360 - 91 x 0.05) = 18.25 / 355.45 = 0.051343367; monthly = 1.051343367^(1/12) - 1 = 0.004181112"
+  }
+}

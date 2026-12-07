@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Null tests: H-001 · Research · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/curves.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/lab4.css">
+</head>
+<body>
+  <main class="sheet l4-sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Null tests: H-001, sweep and reclaim against random entries</h1>
+        <p class="subtitle">Every result the test's runs have logged, in the order the guide reads them. The page draws the
+          logged files and computes nothing new (build spec Sections 10.12 and 10.12.8).</p>
+        <p class="caption"><a href="/research/h001/guide">The guide: how the test works and how to read it</a></p>
+      </div>
+    </header>
+
+    <!-- brief h001-close 4.1: H-001 is closed (Amendment 17; register 13.53, 13.54), shown on every run -->
+    <section class="l4-closed" id="l4-closed" role="note" aria-label="H-001 closed">
+      <p><strong>H-001 closed, 4 December 2026: stopped at validation (Amendment 17). No gate rejected after Holm; the final
+        segment, 2021 to 2026, is unspent.</strong></p>
+      <p><a href="/research/h001/findings">The findings: what the test found and how to read it</a> ·
+        <a href="/research/h001/guide">The guide</a></p>
+    </section>
+
+    <!-- brief h001-a15 item 6.3: a card per gate; each plain line is guide §5's table, verbatim; the sketches hold no data -->
+    <section class="l4-cards" id="l4-cards" aria-label="The gates">
+      <article class="l4-gate" data-gate="G0">
+        <h3>G0 <span class="l4-role control">control</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="A coin decides long or short"><circle cx="60" cy="32" r="18" class="sk-coin"/><text x="60" y="38" text-anchor="middle" class="sk-t">?</text><path d="M88 32 l12 -12 M88 32 l12 12" class="sk-path"/><path d="M32 32 l-12 -12 M32 32 l-12 12" class="sk-path"/></svg>
+        <p>A coin flip at the week's first trigger close: no method at all</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5.1">guide §5.1</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G1">
+        <h3>G1 <span class="l4-role tested">tested</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="Price dips through the prior week's low and closes back above it"><line x1="4" x2="116" y1="34" y2="34" class="sk-level"/><polyline points="6,20 26,24 42,30 52,46 60,40 66,30 80,24 96,14 114,10" class="sk-path"/><circle cx="66" cy="30" r="3" class="sk-entry"/><line x1="58" x2="76" y1="50" y2="50" class="sk-stop"/><line x1="58" x2="76" y1="8" y2="8" class="sk-target"/><text x="6" y="44" class="sk-t">prior week's low</text></svg>
+        <p>Sweep and reclaim of the <b>prior week's</b> high or low</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G2">
+        <h3>G2 <span class="l4-role tested">tested</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="As G1, the sweep on Monday to Wednesday"><line x1="4" x2="116" y1="34" y2="34" class="sk-level"/><polyline points="6,20 26,24 42,30 52,46 60,40 66,30 80,24 96,14 114,10" class="sk-path"/><circle cx="66" cy="30" r="3" class="sk-entry"/><rect x="40" y="2" width="30" height="60" class="sk-window"/><text x="42" y="12" class="sk-t">Mon–Wed</text></svg>
+        <p>G1, but only sweeps from Monday to Wednesday</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G3">
+        <h3>G3 <span class="l4-role tested">tested</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="As G1, only when the VIX closed below a threshold"><line x1="4" x2="116" y1="34" y2="34" class="sk-level"/><polyline points="6,20 26,24 42,30 52,46 60,40 66,30 80,24 96,14 114,10" class="sk-path"/><circle cx="66" cy="30" r="3" class="sk-entry"/><text x="78" y="56" class="sk-t">VIX &lt; v</text></svg>
+        <p>G1, but only when the prior day's VIX closed below a threshold (chosen from 20, 25, 30, 35 on the in-sample data, June 2010 to 2015)</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G2nG3">
+        <h3>G2 ∩ G3 <span class="l4-role tested">tested</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="Both G2's and G3's conditions"><line x1="4" x2="116" y1="34" y2="34" class="sk-level"/><polyline points="6,20 26,24 42,30 52,46 60,40 66,30 80,24 96,14 114,10" class="sk-path"/><circle cx="66" cy="30" r="3" class="sk-entry"/><rect x="40" y="2" width="30" height="60" class="sk-window"/><text x="42" y="12" class="sk-t">Mon–Wed</text><text x="78" y="56" class="sk-t">VIX &lt; v</text></svg>
+        <p>Both G2's and G3's conditions</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G5">
+        <h3>G5 <span class="l4-role tested">tested</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="Price dips through the prior session's low and closes back above it in the same session"><line x1="4" x2="116" y1="34" y2="34" class="sk-level"/><polyline points="6,24 30,28 48,46 56,38 62,30 82,22 114,16" class="sk-path"/><circle cx="62" cy="30" r="3" class="sk-entry"/><line x1="36" x2="36" y1="2" y2="62" class="sk-window-edge"/><line x1="100" x2="100" y1="2" y2="62" class="sk-window-edge"/><text x="6" y="44" class="sk-t">prior session's low</text></svg>
+        <p>Sweep and reclaim of the <b>prior session's</b> high or low, within the same session</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+      <article class="l4-gate" data-gate="G4">
+        <h3>G4 <span class="l4-role contrast">contrast</span></h3>
+        <svg viewBox="0 0 120 64" role="img" aria-label="Price breaks the 20-day high and carries on, entered with the break"><line x1="4" x2="116" y1="30" y2="30" class="sk-level"/><polyline points="6,48 24,40 40,44 56,34 66,26 82,18 100,12 114,6" class="sk-path"/><circle cx="66" cy="26" r="3" class="sk-entry"/><text x="6" y="24" class="sk-t">20-day high</text></svg>
+        <p>The opposite idea: enter <b>with</b> a break of the 20-day high or low, no reclaim</p>
+        <p class="l4-gate-link"><a href="/research/h001/guide#s5">guide §5</a></p>
+      </article>
+    </section>
+
+    <nav class="l4-tabs" id="l4-tabs" aria-label="Segments"></nav>
+    <p class="caption l4-run-pick"><label>Run <select id="l4-run" aria-label="Run"></select></label>
+      <span id="l4-run-note"></span></p>
+    <div id="l4-message" class="l4-message" role="alert" hidden></div>
+
+    <div id="l4-segment">
+      <div class="l4-strip" id="l4-strip"></div>
+      <div id="l4-g0-strip"></div>
+      <section class="l4-panel" id="p0"></section>
+      <section class="l4-panel" id="p1"></section>
+      <section class="l4-panel" id="p3"></section>
+      <section class="l4-panel" id="p2"></section>
+      <section class="l4-panel" id="p4"></section>
+      <section class="l4-panel" id="p5"></section>
+      <section class="l4-panel" id="p6"></section>
+      <h2 class="l4-divider" id="descriptive">Descriptive: never deciding (<a href="/research/h001/guide#s11">guide §11</a>)</h2>
+      <section class="l4-panel" id="p7"></section>
+      <section class="l4-panel" id="p8"></section>
+      <section class="l4-panel" id="p9"></section>
+      <section class="l4-panel" id="p11"></section>
+    </div>
+
+    <div id="l4-checks" hidden>
+      <section class="l4-panel" id="p10"></section>
+    </div>
+  </main>
+  <script src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/lab4.js"></script>
+</body>
+</html>

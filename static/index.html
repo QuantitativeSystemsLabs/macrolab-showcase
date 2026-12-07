@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manager Attribution · MacroLab</title>
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/curves.css"><!-- decision 181: the shared time-chart core (zoom, navigator, hover) -->
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 id="fund-name" class="fund-name">&nbsp;</h1>
+        <p class="subtitle">Growth of $100, Net</p>
+        <p class="caption fund-status" id="fund-data-status" hidden></p>
+      </div>
+      <div class="controls">
+        <label class="control">
+          <span class="control-label">Fund</span>
+          <select id="fund-select" aria-label="Fund"></select>
+        </label>
+        <div class="toggle" role="group" aria-label="View">
+          <button type="button" data-view="daily">Daily (252 days)</button>
+          <button type="button" data-view="monthly">Monthly</button>
+        </div>
+        <label class="control" id="window-control">
+          <span class="control-label">Preset</span>
+          <select id="window-select" aria-label="Window preset"></select>
+        </label>
+        <div class="control period-control" id="period-control">
+          <span class="control-label">Period</span>
+          <div class="period-row">
+            <input type="month" id="period-from" aria-label="Period start">
+            <span aria-hidden="true">–</span>
+            <input type="month" id="period-to" aria-label="Period end">
+            <button type="button" id="period-full" class="pin-btn" title="Show the whole history">Full history</button>
+          </div>
+        </div>
+      </div>
+      <p class="period-note" id="period-note" role="status" aria-live="polite"></p>
+    </header>
+
+    <div class="edited-bar" id="edited-bar" hidden>
+      <span class="edited-badge">Edited</span>
+      <span id="edited-text"></span>
+      <button type="button" id="reset-edits">Reset</button>
+    </div>
+
+    <section class="chart-wrap" aria-label="Growth of $100 chart">
+      <svg id="chart" class="chart" role="img" aria-label="Growth of $100"></svg>
+      <div class="callout" id="callout">
+        <span class="callout-value" id="callout-value"></span>
+        <span class="callout-label">Cumulative Return, Net</span>
+      </div>
+    </section>
+
+    <p class="provenance" id="provenance"></p>
+    <div class="warnings" id="warnings" hidden></div>
+
+    <p class="caption" id="as-of"></p>
+    <section class="metrics" id="metrics" aria-label="Key statistics"></section>
+    <section class="metrics more" id="metrics-more" aria-label="More statistics" hidden></section>
+    <div class="metric-foot">
+      <p class="caption">Tap a metric for definition</p>
+      <button type="button" class="more-toggle" id="more-toggle" aria-expanded="false" aria-controls="metrics-more">More metrics</button>
+    </div>
+    <p class="caption" id="metric-notes"></p>
+
+    <section class="matrix-wrap" aria-label="Return matrix">
+      <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+      <p class="caption" id="matrix-notes"></p>
+      <p class="caption" id="matrix-period-hint">Choose a period here: click a year to start it and another year to end it (shift-click a month for single months); Esc cancels.</p>
+      <p class="caption">Double-click a return to edit it (type a percent, e.g. −4). Edits stay in this tab and are never saved.</p>
+      <p class="edit-error" id="edit-error" role="alert" hidden></p>
+    </section>
+
+    <section class="module" id="mod-roll12" aria-labelledby="r12-title" hidden>
+      <details class="disc" data-disc="fund-roll12">
+        <summary><h2 class="module-title" id="r12-title">Rolling 12-month returns</h2></summary>
+        <p class="module-sub">Every 12-month return the fund has had: one point per month-end, the compounded total return over the 12 complete months ending there. Monthly basis (a daily fund's months compounded from its daily returns), total return, no risk-free rate subtracted. The windows shown end inside the selected period; a window's earlier months may lie before the period's start.</p>
+        <div class="module-controls">
+          <button type="button" id="r12-spy" aria-pressed="false" title="Add SPY's rolling 12-month total return on the same month-ends">Compare with SPY</button>
+        </div>
+        <div id="r12-card">
+          <div class="ch-ctl-row" id="r12-controls"></div>
+          <div class="hist-zoom" id="r12-zoom" role="group" aria-label="Zoom"></div>
+          <div class="chart-wrap" id="r12-chart"></div>
+          <div class="hist-nav" id="r12-nav"></div>
+        </div>
+        <p class="caption" id="r12-note"></p>
+        <div id="r12-table"></div>
+        <details class="how" data-disc="fund-roll12-method"><summary>Methodology</summary>
+          <p class="caption">The rolling 12-month return ending at month-end <i>t</i> (decision 181):</p>
+          <div data-where="rolling12" id="r12-formula"></div>
+          <p class="caption">Compounded, never summed (Section 5). A month in progress, or a first month that starts after its first trading day, is no month: a window holding one is absent, never bridged. SPY's line is its rolling 12-month total return compounded from daily, on the same month-ends.</p>
+        </details>
+      </details>
+    </section>
+
+    <p class="server-stale" id="server-stale" role="alert" hidden>
+      The variance squares and distribution need a newer server than the one running. The server does not
+      pick up code changes on its own: stop it (Ctrl+C in its window) and start it again with
+      <code>python -m macrolab.cli serve</code>, then reload this page.
+    </p>
+
+    <section class="module" id="mod-variance" aria-labelledby="vs-title">
+      <h2 class="module-title" id="vs-title">Variance squares</h2>
+      <p class="module-sub">Each square's area is a share of the annual variance, drawn to true scale. Click a square to see the periods inside it.</p>
+      <div class="module-controls">
+        <span class="control-label">Squares by</span>
+        <div class="toggle" id="vs-grouping" role="group" aria-label="Squares by"></div>
+        <div class="toggle" role="group" aria-label="Annual variance">
+          <button type="button" id="vs-plain" aria-pressed="true">Plain √P</button>
+          <button type="button" id="vs-adjusted" aria-pressed="false">Autocorrelation-adjusted</button>
+        </div>
+      </div>
+      <div class="vs-pager" id="vs-pager" hidden></div>
+      <div class="vs-layout">
+        <div class="vs-groups" id="vs-groups"></div>
+        <div class="vs-annual" id="vs-annual"></div>
+      </div>
+      <div class="vs-bar" id="vs-bar"></div>
+      <div class="vs-detail" id="vs-detail"></div>
+      <details class="how"><summary>How this is built</summary><div class="how-body" id="vs-how"></div></details>
+    </section>
+
+    <section class="module" id="mod-dist" aria-labelledby="dist-title">
+      <h2 class="module-title" id="dist-title">Distribution</h2>
+      <p class="module-sub">Histogram of returns against a normal curve with the same mean and standard deviation.</p>
+      <svg id="hist" class="hist" role="img" aria-label="Histogram of returns"></svg>
+      <p class="caption" id="dist-note"></p>
+      <dl class="dist-stats" id="dist-stats"></dl>
+      <details class="how"><summary>How this is built</summary><div class="how-body" id="dist-how"></div></details>
+    </section>
+
+    <section class="module" id="mod-reg" aria-labelledby="rg-title">
+      <h2 class="module-title" id="rg-title">Regression lab</h2>
+      <p class="module-sub">The fund's excess return regressed on factors, with ordinary and Newey-West standard errors side by side. Every source and choice is listed under "Methodology and data sources".</p>
+      <div class="module-controls">
+        <div class="toggle" id="rg-model" role="group" aria-label="Model"></div>
+        <label class="check" id="rg-dimson-wrap"><input type="checkbox" id="rg-dimson"> Dimson lag (one day)</label>
+        <span class="note" id="rg-dimson-note" hidden>Synthetic series have no stale prices; Dimson lag off by default.</span>
+      </div>
+      <p class="note" id="rg-trend-note" hidden></p>
+      <div class="rg-factors" id="rg-factors" hidden></div>
+      <div class="rg-factors" id="rg-toggles" hidden></div>
+      <div class="rg-factors" id="rg-etf" hidden></div>
+      <p class="provenance" id="rg-summary"></p>
+      <div class="warnings" id="rg-warnings" hidden></div>
+      <p class="note" id="rg-own-note" hidden></p>
+      <p class="error" id="rg-error" hidden></p>
+      <details class="how rg-methodology" data-disc="rg-method"><summary>Methodology and data sources</summary><div id="rg-method"></div></details>
+      <p class="caption rg-factor-set" id="rg-factor-set"></p>
+      <div class="matrix-scroll"><table class="rg-table" id="rg-table"></table></div>
+      <p class="caption">Intervals marked <span class="cz-mark">0</span> cross zero. Standard errors: OLS = ordinary; NW = Newey-West. Std. β = β̂ × the factor's standard deviation.</p>
+      <div id="rg-decomp"></div>
+      <div id="rg-trend-corr"></div>
+      <div id="rg-dimson-sums"></div>
+      <div id="rg-timing" hidden></div>
+      <div id="rg-fit"></div>
+      <div id="rg-scatter-wrap" hidden>
+        <h3 class="rg-h3">Scatter: fund excess against SPY excess</h3>
+        <div class="module-controls">
+          <span class="control-label">Error squares</span>
+          <div class="toggle" id="rg-squares" role="group" aria-label="Error squares">
+            <button type="button" data-squares="none" aria-pressed="true">None</button>
+            <button type="button" data-squares="sst" aria-pressed="false">SST</button>
+            <button type="button" data-squares="ssr" aria-pressed="false">SSR</button>
+            <button type="button" data-squares="sse" aria-pressed="false">SSE</button>
+          </div>
+          <select id="rg-month" aria-label="Month to draw squares for" hidden></select>
+        </div>
+        <svg id="rg-scatter" class="rg-scatter" role="img" aria-label="Scatter of fund excess return against SPY excess return"></svg>
+        <p class="rg-plain-note" id="rg-scatter-plain" hidden></p>
+        <p class="caption" id="rg-scatter-note"></p>
+      </div>
+      <div id="rg-av-wrap" hidden>
+        <h3 class="rg-h3">Added-variable plot</h3>
+        <div class="module-controls">
+          <label class="control"><span class="control-label">Regressor</span><select id="rg-av" aria-label="Regressor for the added-variable plot"></select></label>
+          <span class="control-label">Error squares</span>
+          <div class="toggle" id="rg-av-squares" role="group" aria-label="Added-variable error squares">
+            <button type="button" data-squares="none" aria-pressed="true">None</button>
+            <button type="button" data-squares="sst" aria-pressed="false">SST partial</button>
+            <button type="button" data-squares="ssr" aria-pressed="false">SSR partial</button>
+            <button type="button" data-squares="sse" aria-pressed="false">SSE</button>
+          </div>
+          <select id="rg-av-month" aria-label="Month to draw squares for" hidden></select>
+        </div>
+        <svg id="rg-av-plot" class="rg-scatter" role="img" aria-label="Added-variable plot"></svg>
+        <p class="caption" id="rg-av-note"></p>
+        <div id="rg-av-fit"></div>
+      </div>
+      <div id="rg-rolling-wrap" hidden>
+        <h3 class="rg-h3" id="rg-rolling-title">Rolling beta</h3>
+        <div class="rg-controls" id="rg-roll-wrap" hidden>
+          <label class="control"><span class="control-label">Window</span><select id="rg-roll" aria-label="Rolling window in rows"></select></label>
+          <label class="control" id="rg-roll-custom-wrap" hidden><span class="control-label">Rows (10 to 504)</span><input type="number" id="rg-roll-custom" min="10" max="504" step="1" aria-label="Custom rolling window in rows"></label>
+        </div>
+        <p class="note" id="rg-roll-caution" hidden></p>
+        <svg id="rg-rolling" class="rg-rolling" role="img" aria-label="Rolling beta"></svg>
+        <p class="caption" id="rg-rolling-note"></p>
+      </div>
+      <div id="rg-diag"></div>
+      <details class="how"><summary>How this is built</summary><div class="how-body" id="rg-how"></div></details>
+    </section>
+
+    <p class="error" id="error" hidden></p>
+  </main>
+
+  <div class="popup-backdrop" id="popup" hidden>
+    <div class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+      <button type="button" class="popup-close" id="popup-close" aria-label="Close">×</button>
+      <div id="popup-body"></div>
+    </div>
+  </div>
+
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

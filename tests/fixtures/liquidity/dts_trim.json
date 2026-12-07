@@ -1,0 +1,194 @@
+{
+ "data": [
+  {
+   "record_date": "2021-09-29",
+   "account_type": "Federal Reserve Account",
+   "close_today_bal": "173745",
+   "open_today_bal": "172920"
+  },
+  {
+   "record_date": "2021-09-29",
+   "account_type": "Supplementary Financing Program Account",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2021-09-29",
+   "account_type": "Short-Term Cash Investments (Table V)",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2021-09-30",
+   "account_type": "Federal Reserve Account",
+   "close_today_bal": "215160",
+   "open_today_bal": "173745"
+  },
+  {
+   "record_date": "2021-09-30",
+   "account_type": "Supplementary Financing Program Account",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2021-09-30",
+   "account_type": "Short-Term Cash Investments (Table V)",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2021-10-01",
+   "account_type": "Treasury General Account (TGA)",
+   "close_today_bal": "132452",
+   "open_today_bal": "215160"
+  },
+  {
+   "record_date": "2021-10-01",
+   "account_type": "Supplementary Financing Program Account",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2021-10-01",
+   "account_type": "Short-Term Cash Investments (Table V)",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2022-04-14",
+   "account_type": "Treasury General Account (TGA)",
+   "close_today_bal": "602292",
+   "open_today_bal": "543536"
+  },
+  {
+   "record_date": "2022-04-14",
+   "account_type": "Supplementary Financing Program Account",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2022-04-14",
+   "account_type": "Short-Term Cash Investments (Table V)",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2022-04-15",
+   "account_type": "Treasury General Account (TGA)",
+   "close_today_bal": "578473",
+   "open_today_bal": "602292"
+  },
+  {
+   "record_date": "2022-04-15",
+   "account_type": "Supplementary Financing Program Account",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2022-04-15",
+   "account_type": "Short-Term Cash Investments (Table V)",
+   "close_today_bal": "0",
+   "open_today_bal": "0"
+  },
+  {
+   "record_date": "2022-04-18",
+   "account_type": "Treasury General Account (TGA) Opening Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "578473"
+  },
+  {
+   "record_date": "2022-04-18",
+   "account_type": "Total TGA Deposits (Table II)",
+   "close_today_bal": "null",
+   "open_today_bal": "284332"
+  },
+  {
+   "record_date": "2022-04-18",
+   "account_type": "Total TGA Withdrawals (Table II) (-)",
+   "close_today_bal": "null",
+   "open_today_bal": "21553"
+  },
+  {
+   "record_date": "2022-04-18",
+   "account_type": "Treasury General Account (TGA) Closing Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "841253"
+  },
+  {
+   "record_date": "2026-10-27",
+   "account_type": "Treasury General Account (TGA) Opening Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "1020700"
+  },
+  {
+   "record_date": "2026-10-27",
+   "account_type": "Total TGA Deposits (Table II)",
+   "close_today_bal": "null",
+   "open_today_bal": "321642"
+  },
+  {
+   "record_date": "2026-10-27",
+   "account_type": "Total TGA Withdrawals (Table II) (-)",
+   "close_today_bal": "null",
+   "open_today_bal": "289813"
+  },
+  {
+   "record_date": "2026-10-27",
+   "account_type": "Treasury General Account (TGA) Closing Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "1052530"
+  },
+  {
+   "record_date": "2026-12-01",
+   "account_type": "Treasury General Account (TGA) Opening Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "1031763"
+  },
+  {
+   "record_date": "2026-12-01",
+   "account_type": "Total TGA Deposits (Table II)",
+   "close_today_bal": "null",
+   "open_today_bal": "335179"
+  },
+  {
+   "record_date": "2026-12-01",
+   "account_type": "Total TGA Withdrawals (Table II) (-)",
+   "close_today_bal": "null",
+   "open_today_bal": "424834"
+  },
+  {
+   "record_date": "2026-12-01",
+   "account_type": "Treasury General Account (TGA) Closing Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "942107"
+  },
+  {
+   "record_date": "2026-12-02",
+   "account_type": "Treasury General Account (TGA) Opening Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "942107"
+  },
+  {
+   "record_date": "2026-12-02",
+   "account_type": "Total TGA Deposits (Table II)",
+   "close_today_bal": "null",
+   "open_today_bal": "22364"
+  },
+  {
+   "record_date": "2026-12-02",
+   "account_type": "Total TGA Withdrawals (Table II) (-)",
+   "close_today_bal": "null",
+   "open_today_bal": "19807"
+  },
+  {
+   "record_date": "2026-12-02",
+   "account_type": "Treasury General Account (TGA) Closing Balance",
+   "close_today_bal": "null",
+   "open_today_bal": "944665"
+  }
+ ],
+ "meta": {
+  "total-count": 31,
+  "total-pages": 1
+ }
+}

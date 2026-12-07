@@ -1,0 +1,9 @@
+{
+  "_about": "Hand-checked title prefixes (the first word of an event title) that name a euro-area country (decision 59; build spec C-1). Exact first-word matches only; any other prefix leaves the country empty.",
+  "prefixes": {
+    "German": "DE",
+    "French": "FR",
+    "Italian": "IT",
+    "Spanish": "ES"
+  }
+}

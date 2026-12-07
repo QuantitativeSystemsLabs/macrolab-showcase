@@ -1,0 +1,13 @@
+/* Decision 191: the Equity Lab's library and analysis (the rest is tearsheet.css's) */
+.eq-add, .eq-filters, .eq-bulk { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin: 0.5rem 0; }
+.eq-drop { border: 1px dashed var(--muted-line); border-radius: 4px; padding: 0.6rem; color: var(--muted); margin: 0.4rem 0; }
+.eq-drop.over { border-color: var(--accent, #844C4C); color: var(--ink); }
+.eq-table .eq-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.eq-table tr.eq-status td { color: var(--muted); font-style: italic; border-top: 0; }
+.eq-stale { color: var(--warn-text); }
+.eq-preview { margin: 0.3rem 0; }
+.eq-preview .control { display: inline-flex; }
+.eq-more { display: inline-block; margin-left: 0.4rem; }
+.eq-more summary { cursor: pointer; color: var(--muted); }
+.eq-total td { font-weight: 600; }
+.eq-commit code { white-space: normal; }

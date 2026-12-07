@@ -1,0 +1,92 @@
+/* Release calendar (C-1). Colours and fonts from tearsheet.css (spec Section 7). */
+.date-nav { display: flex; align-items: center; gap: 6px; }
+.nav-btn { font: 400 14px/1 var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--hair); border-radius: 3px; height: 32px; min-width: 32px; cursor: pointer; }
+.nav-btn:disabled { color: var(--muted); cursor: not-allowed; }
+.cal-week { font: 400 13px/1 var(--mono); min-width: 13em; text-align: center; }
+.cal-fresh { margin: 8px 0 0; font: 400 12px/1.5 var(--sans); color: var(--muted); }
+.cal-fresh.warn { color: var(--neg); }
+
+.cal-filters { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 4px 0 6px; }
+.cal-filters fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; min-width: 0; }
+.cal-filters legend { float: left; margin-right: 8px; font: 400 11px/1.9 var(--sans); color: var(--muted); }
+.cal-filters label { font: 400 12px/1.6 var(--sans); white-space: nowrap; cursor: pointer; }
+.cal-filters input { accent-color: var(--accent); margin: 0 3px 0 0; vertical-align: -1px; }
+
+.cal-h { margin: 26px 0 8px; font: 700 18px/1.2 var(--serif); }
+.cal-day { margin: 16px 0 4px; font: 600 12px/1.4 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); border-bottom: 1px solid var(--ink); padding-bottom: 3px; }
+.cal-day.today::after { content: " · today"; color: var(--accent); }
+.cal-empty { font: 400 13px/1.5 var(--sans); color: var(--muted); margin: 6px 0; }
+
+.cal-table { display: table; width: 78.5em; border-collapse: collapse; table-layout: fixed; font: 400 12.5px/1.35 var(--sans); }
+.cal-table th:nth-child(1) { width: 7.5em; } .cal-table th:nth-child(2) { width: 6em; } .cal-table th:nth-child(3) { width: 6.5em; }
+.cal-table th:nth-child(5) { width: 9.5em; } .cal-table th:nth-child(6) { width: 7.5em; }
+.cal-table th:nth-child(7) { width: 5.5em; } .cal-table th:nth-child(8) { width: 5.5em; } .cal-table th:nth-child(9) { width: 8.5em; }
+/* Decision 110: Forex Factory actuals, coloured by the published better/worse code; the official cross-check mark */
+.ff-actual .act { font-weight: 600; }
+.bw-better { color: var(--pos); }
+.bw-worse { color: var(--neg); }
+.xc { font: 400 11px/1 var(--sans); cursor: help; }
+.xc-ok { color: var(--pos); }
+.xc-diff { color: var(--neg); }
+.xc-pending { color: var(--muted); }
+.page-only { font-style: italic; }
+.prev-line { display: block; }                 /* 140(6): a revised previous on two lines in its 8.5em cell */
+.cal-refresh { padding: 0 10px; }
+.cal-refresh:disabled { color: var(--muted); cursor: default; }
+.cal-refresh-result { display: block; margin-top: 4px; max-width: 34em; }
+.fresh-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: 0; }
+.fresh-dot.fresh-none { background: var(--hair); }
+.fresh-dot.fresh-amber { background: #C08A3E; }
+.fresh-dot.fresh-red { background: var(--neg); }
+.ml-link { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--accent); }
+.ml-related { font-size: 11px; color: var(--muted); }
+.ml-actual abbr { text-decoration: none; cursor: help; font-weight: 600; border-bottom: 1px dotted var(--muted); }
+.ml-muted { color: var(--muted); font: 400 11px/1.35 var(--sans); }
+.ml-differs { color: var(--neg); cursor: help; }
+.ml-datewarn { display: block; font: 400 11px/1.3 var(--sans); color: var(--muted); cursor: help; }
+.cal-table th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--hair); padding: 4px 10px 4px 0; }
+.cal-table td { padding: 5px 10px 5px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.cal-table td.time, .cal-table td.num { font-family: var(--mono); white-space: nowrap; }
+.cal-table td.num { text-align: right; }
+.cal-table td.time abbr { text-decoration: none; cursor: help; border-bottom: 1px dotted var(--muted); }
+.cal-table td.type { color: var(--muted); }
+.cur { font: 500 11.5px/1 var(--mono); }
+.ctry { display: inline-block; margin-left: 4px; padding: 1px 4px; border: 1px solid var(--hair); border-radius: 2px; font: 400 10px/1.2 var(--sans); color: var(--muted); }
+.imp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.imp-High { background: var(--neg); }
+.imp-Medium { background: #C08A3E; }
+.imp-Low { background: var(--hair); border: 1px solid var(--muted); width: 6px; height: 6px; }
+.imp-Holiday { background: transparent; border: 1px solid var(--muted); width: 6px; height: 6px; }
+.imp-label { font: 400 11px/1 var(--sans); color: var(--muted); }
+
+/* Phone width: drop the type and impact-word columns, keep the table inside the page. */
+@media (max-width: 640px) {
+  .cal-table .type, .cal-table .imp-label { display: none; }
+  .cal-table th:nth-child(1) { width: 6.8em; } .cal-table th:nth-child(2) { width: 3.6em; } .cal-table th:nth-child(3) { width: 1.4em; }
+  .cal-table th:nth-child(6), .cal-table th:nth-child(8) { width: 4.3em; } .cal-table th:nth-child(9) { width: 5.2em; }
+  .cal-table th:nth-child(7), .cal-table td.ff-surprise { display: none; }   /* decision 110: surprise on wide screens */
+  .xc { display: none; }
+  .ml-related { display: none; }
+  .cal-table th:nth-child(3) { font-size: 0; }
+  .cal-table { font-size: 12px; display: block; width: auto; overflow-x: auto; }   /* 139(5)(b): scrolls in its own box */
+  .cal-week { min-width: 0; }
+}
+
+/* Decision 96 (A-2): auctions in the calendar */
+.cal-filters label.cal-disabled { color: var(--muted); cursor: help; }
+.auc-mark { background: var(--accent); border-radius: 1px; }
+.auc-toggle { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+  border-bottom: 1px dotted var(--muted); }
+.auc-cusip { font: 400 10.5px/1.2 var(--mono); color: var(--muted); }
+.auc-notime { display: block; font: 400 10px/1.2 var(--sans); color: var(--chart-ink, #4A443F); }
+.auc-status { font: 400 11px/1.3 var(--sans); color: var(--muted); }
+.auc-brief { font-size: 11.5px; white-space: normal !important; }
+.auc-detail-row td { background: rgba(0, 0, 0, .025); }
+.auc-detail { margin: 4px 0 6px; padding-left: 16px; font: 400 12px/1.55 var(--sans); }
+.auc-detail .auc-k { color: var(--muted); }
+.auc-detail li[title] { cursor: help; }
+.auc-note { list-style: none; margin-left: -16px; color: var(--muted); font-size: 11px; }
+
+/* Decision 107(1), V1: the /curves date control; the week it shows and the stored-weeks note beneath */
+.cal-week { display: block; min-width: 0; margin-top: 4px; text-align: left; }
+.cal-week-note { display: block; margin-top: 2px; }

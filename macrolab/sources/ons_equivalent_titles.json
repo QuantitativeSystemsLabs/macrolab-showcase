@@ -1,0 +1,38 @@
+{
+  "_about": "Decision 56(2): per CDID, historical ONS titles that describe the same series as the current title, each hand-checked. Evidence (2026-11-21, raw versions in %LOCALAPPDATA%\\macrolab\\ons_raw): at every title change the last old-title version and the first new-title version hold identical values in every shared period. A revision is computed for these titles; titles not listed give 'series definition changed; revision not computed'.",
+  "D7G7": [
+    {"title": "CPI All Items: Percentage change over 12 months: Estimated pre-97 2005=100",
+     "versions": "v1-v7",
+     "reason": "Same 12-month CPI rate; only the index reference year (2005=100) and wording differ. v7 and v8 identical in 328 shared months (1989-01 to 2016-04)."},
+    {"title": "CPI: Consumer Prices Index (% change)",
+     "versions": "v8-v25",
+     "reason": "Same 12-month CPI rate with a shorter title. v25 and v26 identical in 346 shared months (1989-01 to 2017-10)."}
+  ],
+  "DKO8": [
+    {"title": "CPI 12mth: Excluding energy, food, alcohol & tobacco (SP) 2005=100",
+     "versions": "v1-v7",
+     "reason": "Same core 12-month rate; only the index reference year and capitalisation differ. v7 and v8 identical in 232 shared months (1997-01 to 2016-04)."},
+    {"title": "CPI 12mth: Excluding energy, food, alcohol & tobacco (SP) 2015=100",
+     "versions": "v8-v23",
+     "reason": "Same core 12-month rate; wording only ('alcohol' / 'alcoholic beverages', '(SP)'). v23 and v24 identical in 248 shared months (1997-01 to 2017-08)."}
+  ],
+  "D7NN": [
+    {"title": "CPI ANNUAL RATE: Services - estimated pre-97 2005=100",
+     "versions": "v1-v7",
+     "reason": "Same services 12-month rate; the reference year and the 'estimated pre-97' note differ. v7 and v8 identical in 328 shared months (1989-01 to 2016-04); later gaps of up to 0.4 pp sit only in 1989-1996 estimates and appear equally in current-title versions (a later back-revision, not the rename)."},
+    {"title": "CPI ANNUAL RATE: Services - estimated pre-97 2015=100",
+     "versions": "v8-v25",
+     "reason": "Same services 12-month rate; the 'estimated pre-97' note was dropped from the title. v25 and v26 identical in 346 shared months (1989-01 to 2017-10)."}
+  ],
+  "MGSX": [
+    {"title": "LFS: Unemployment rate: UK: All: Aged 16 and over: %: SA",
+     "versions": "v1-v7",
+     "reason": "Same LFS unemployment rate, 16 and over, seasonally adjusted; wording only. v7 and v8 identical in 541 shared months (1971-02 to 2016-02)."},
+    {"title": "Unemployment rate",
+     "versions": "v8-v15",
+     "reason": "Same series (CDID MGSX) with a short title. v15 and v16 identical in 549 shared months (1971-02 to 2016-10)."},
+    {"title": "Unemployment rate (aged 16 and over, seasonally adjusted)",
+     "versions": "v16-v77",
+     "reason": "Same series; the title only gained ': %'. v77 and v78 identical in 610 shared months (1971-02 to 2021-11)."}
+  ]
+}

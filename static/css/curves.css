@@ -1,0 +1,381 @@
+/* Lab 2 — Yield Curves & Spreads (L2-1, L2-2). Uses the tokens and fonts of tearsheet.css. */
+/* Decision 107(8), V8: the six country colours redrawn as one set (contrast >= 3.27:1 on the page background; minimum
+   pairwise CIEDE2000 28.4 in normal vision and 13.6 under a deuteranopia simulation; FR-DE 59.3 and UK-EA 44.9).
+   To revert, restore the earlier set: us #844C4C, de #3E5C76, uk #456B52, jp #A9802F, fr #5E5280, ea #6A6259. */
+:root { --cv-us: #844C4C; --cv-de: #475000; --cv-uk: #35976B; --cv-jp: #AB7E3E; }
+/* 151(2): Japan's colour as text (the badge) is darker than the series colour: 4.73:1 on the darkest panel. */
+:root { --cv-jp-text: #865E1F; }
+:root { --cv-fr: #9A77BE; --cv-it: #065754; --cv-ea: #0C4B8D; }
+/* Decision 108(2): Italy retuned under the same rules (contrast 7.59:1; CIEDE2000 against the six at least 25.7 normal,
+   17.1 deuteranopia). To revert Italy: #2E6E6A. */
+a.lab { color: var(--ink); text-decoration: none; }
+a.lab:hover { text-decoration: underline; text-underline-offset: 3px; }
+input[type="date"] { font: 400 13px/1 var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--hair); border-radius: 3px; height: 32px; padding: 0 8px; }
+
+/* Responsive grid: a 6-column track; each card spans 2 (S), 3 (M) or 6 (L) of it. */
+.cv-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; margin-top: 18px; }
+.cv-card { border-top: 1px solid var(--ink); padding-top: 10px; min-width: 0; }
+.cv-card[data-ch-size="S"] { grid-column: span 2; }
+.cv-card[data-ch-size="M"] { grid-column: span 3; }
+.cv-card[data-ch-size="L"] { grid-column: span 6; }
+.cv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cv-head h2 { margin: 0; font: 700 17px/1.2 var(--serif); }
+.cv-inst { font: 400 13px var(--serif); color: var(--muted); }
+.cv-type { margin: 4px 0 6px; font: 400 12px/1.4 var(--sans); color: var(--ink); }
+.cv-moved { color: var(--accent); }
+.cv-size { display: inline-flex; }
+.cv-size button { width: 26px; height: 22px; border: 1px solid var(--hair); background: transparent; color: var(--muted); font: 500 10.5px/1 var(--sans); cursor: pointer; }
+.cv-size button + button { border-left: 0; }
+.cv-size button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.cv-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.cv-chart .grid { stroke: var(--hair); }
+.cv-chart .tick { font: 400 10.5px var(--mono); fill: var(--chart-ink); }
+.cv-chart .axis-label { font: 400 10.5px var(--sans); fill: var(--chart-ink); }
+.cv-chart .cv-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.cv-chart .cv-dot { fill: var(--accent); }
+.cv-chart .cv-overlay { fill: none; stroke: var(--muted-line); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cv-chart .cv-dot-overlay { fill: var(--muted-line); }
+.cv-legend { margin: 4px 0 0; font: 400 11.5px var(--sans); color: var(--ink); }
+.cv-legend .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 2px 0 6px; border-top: 2px solid var(--accent); }
+.cv-legend .key.overlay { border-top: 2px dashed var(--muted); }
+.cv-card.unavailable { color: var(--muted); }
+.cv-missing { font: 600 14px/1.4 var(--serif); color: var(--ink); margin: 26px 0 6px; }
+/* Decision 108(4): cards per row follow the grid's own width (container queries): M two per row while each card is at
+   least 480 px wide (2 x 480 + 22 = 982 px), else one; S three per row only while each is at least 480 px (3 x 480 +
+   2 x 22 = 1,484 px), else two (or one below 982 px). */
+.cv-grid { container-type: inline-size; container-name: cvgrid; }
+@container cvgrid (max-width: 1483px) { .cv-card[data-ch-size="S"] { grid-column: span 3; } }
+@container cvgrid (max-width: 981px) { .cv-card[data-ch-size] { grid-column: span 6; } }
+
+/* L2-2: comparison, conversion sizes, conventions, spreads */
+.cv-section { margin-top: 42px; border-top: 1px solid var(--ink); padding-top: 12px; }
+.cv-section-title { margin: 0 0 6px; font: 700 20px/1.25 var(--serif); }
+.cv-sub { margin: 22px 0 6px; font: 700 15px/1.3 var(--serif); }
+.cmp-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 4px; font: 400 12px var(--sans); }
+.swatch { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 1px; }
+.cmp-chart .cmp-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.cmp-chart .cmp-cursor { stroke: var(--muted-line); stroke-dasharray: 3 3; }
+.cv-chart .cmp-hit { fill: transparent; cursor: crosshair; }
+.cmp-readout { min-height: 2.6em; font: 400 12px/1.6 var(--sans); }
+.cmp-read { margin-right: 14px; white-space: nowrap; }
+.cmp-read b, .cmp-table td.num, .spread-latest b { font-family: var(--mono); font-weight: 500; }
+.muted { color: var(--muted); }
+.cmp-table { border-collapse: collapse; font: 400 12.5px var(--sans); }
+.cmp-table th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--hair); padding: 4px 14px 4px 0; }
+.cmp-table td { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--hair); }
+.cmp-table td.num { text-align: right; }
+.basis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.basis-row h4 { margin: 0 0 4px; font: 700 14px var(--serif); }
+.basis-row p { margin: 2px 0; font: 400 12.5px/1.5 var(--sans); }
+.basis-row .quote { font-family: var(--serif); font-style: italic; }
+.basis-row .url { word-break: break-all; }
+.badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 9px; font: 500 10.5px/1.5 var(--sans); vertical-align: middle; border: 1px solid currentColor; }
+.badge-stated { color: var(--pos); }
+.badge-inferred { color: var(--cv-jp-text); }
+.badge-approximate { color: var(--neg); }
+.spr-controls { display: flex; align-items: center; gap: 18px; margin: 8px 0 10px; font: 400 12px var(--sans); }
+.cv-range { display: inline-flex; }
+.cv-range button { min-width: 38px; height: 26px; border: 1px solid var(--hair); background: transparent; color: var(--muted); font: 500 11px/1 var(--sans); cursor: pointer; }
+.cv-range button + button { border-left: 0; }
+.cv-range button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.spr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 22px; }
+.spread-card { border-top: 1px solid var(--hair); padding-top: 6px; min-width: 0; }
+.spread-card h4 { margin: 0; font: 700 14px var(--serif); }
+.spread-latest { margin: 2px 0 2px; font: 400 12px var(--sans); }
+.spark .spark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.spark .zero { stroke: var(--muted-line); stroke-dasharray: 2 3; }
+.spark .spark-dot { fill: var(--accent); }
+.spark-read { min-height: 1.5em; }
+@media (max-width: 640px) { .basis { grid-template-columns: 1fr; } }
+
+/* Chart readability round (shared by every Lab 2 chart) */
+.chart-wrap { position: relative; }
+.cv-chart .grid { stroke: var(--hair); stroke-width: 1; }
+.cv-chart .grid.zero { stroke: var(--muted-line); stroke-dasharray: 2 3; }
+.cv-chart .axis, .cv-chart .xtick { stroke: var(--muted-line); stroke-width: 1; }
+.cv-chart .tick { font: 400 11px var(--mono); fill: var(--chart-ink); }
+.cv-chart .curve { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cv-chart .curve-overlay, .cv-chart .curve-pin { stroke-width: 1.5; }
+.cv-chart .series { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+.cv-chart .time-chart, .cv-chart { touch-action: pan-y; }
+.hv-guide { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.55; }
+.hv-point { stroke: #fff; stroke-width: 2; }
+.hv-card { position: absolute; z-index: 5; pointer-events: none; min-width: 120px; max-width: 340px; padding: 7px 10px;
+  background: #fff; color: var(--ink); border: 1px solid var(--hair); border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(26, 24, 22, 0.14); font: 400 12px/1.45 var(--sans); white-space: nowrap; }
+.hv-head { font: 600 12px var(--sans); margin-bottom: 3px; }
+.hv-row { display: flex; align-items: baseline; gap: 6px; }
+.hv-row b { font: 500 12.5px var(--mono); margin-left: auto; padding-left: 10px; }
+.hv-row.hv-ref { color: var(--muted); }
+/* L2-8 step 3: a line key (colour and dash) per row, "—" for a missing tenor, separators between groups, compact rows
+   when a card holds more than 10 rows (it stays inside the chart). */
+.hv-key { flex: none; overflow: visible; }
+.pin-dash { flex: none; vertical-align: middle; margin-right: 4px; }
+/* L2-8 step 5: the pinned-dates spread table under each country chart */
+.cv-spread { margin-top: 10px; border-top: 1px solid var(--hair); padding-top: 8px; font: 400 12px var(--sans); }
+.sp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-title { font: 600 12px var(--sans); }
+.sp-pairs button { border: 1px solid var(--hair); background: transparent; border-radius: 10px; padding: 1px 8px; font: 500 11px var(--sans); cursor: pointer; color: var(--muted); }
+.sp-pairs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.sp-scroll { overflow-x: auto; }
+.sp-table { border-collapse: collapse; font: 400 11.5px var(--mono); }
+.sp-table th { font: 500 10.5px var(--sans); color: var(--muted); text-align: right; padding: 3px 6px; white-space: nowrap; }
+.sp-table th:first-child, .sp-table th:nth-child(2), .sp-table th:last-child { text-align: left; }
+.sp-table td { padding: 3px 6px; border-top: 1px solid var(--hair); white-space: nowrap; }
+.sp-table td.num { text-align: right; }
+.sp-label { font: 400 11.5px var(--sans); cursor: help; }
+.pin-dash line { stroke-width: 2.5; }
+.cmp-pin-group { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--hair); }
+.hv-key line { stroke-width: 2.5; }
+.hv-none { color: var(--muted); }
+.hv-sep { border-top: 1px solid var(--hair); margin-top: 3px; padding-top: 3px; }
+.hv-sep-block { border-top: 1px solid var(--hair); margin-top: 3px; padding-top: 3px; }
+.hv-compact .hv-row { line-height: 1.15; font-size: 11px; }
+.hv-row .hv-lab { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* labels yield, values never */
+.hv-row b, .hv-row .hv-native, .hv-row .hv-key { flex: none; }
+.hv-compact .hv-row b { font-size: 11.5px; }
+.hv-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.hv-native { color: var(--muted); font: 400 11px var(--mono); }
+.cv-key { margin-right: 10px; white-space: nowrap; }
+.cv-key .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 4px; }
+.date-nav { display: inline-flex; align-items: center; gap: 4px; }
+.nav-btn, .pin-btn { height: 32px; min-width: 30px; border: 1px solid var(--hair); background: transparent; color: var(--ink);
+  font: 500 15px/1 var(--sans); border-radius: 3px; cursor: pointer; }
+.pin-btn { font-size: 12px; padding: 0 10px; }
+.nav-btn:disabled, .pin-btn:disabled { color: var(--muted); cursor: default; opacity: 0.6; }
+/* L2-8 step 2 (decision 84(3)): pin colours, Okabe-Ito qualitative palette (colour-blind-safe), away from the country
+   colours and the accent. Decision 93(1): colour says the date, the line style says what the line is (chart_core.CURVE_STYLE);
+   the end label is the second cue (93(4)). */
+:root { --pin-1: #E69F00; --pin-2: #56B4E9; --pin-3: #CC79A7; --pin-4: #009E73; --pin-5: #0072B2; }
+.cv-show { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font: 400 12px var(--sans); }
+.cv-show button { border: 1px solid var(--hair); background: transparent; border-radius: 10px; padding: 2px 8px; font: 500 11px var(--sans); cursor: pointer; color: var(--muted); }
+.cv-show button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.cv-pins { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font: 400 12px var(--sans); }
+.pin-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--hair); border-radius: 12px; padding: 2px 4px 2px 10px; }
+.pin-chip .pin-key { display: inline-block; width: 16px; height: 0; }
+.pin-chip button { border: 0; background: transparent; color: var(--muted); font: 500 14px/1 var(--sans); cursor: pointer; padding: 0 4px; }
+.cmp-date { font: 400 12.5px var(--sans); margin: 6px 0 2px; }
+.hist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 28px; margin-top: 12px; }
+.hist-card { border-top: 1px solid var(--ink); padding-top: 10px; min-width: 0; }
+.hist-zoom { margin: 0; }
+/* 145(1): labelled Maturity and Period rows; the Maturity row sits first, beside the country title */
+.hist-head { justify-content: flex-start; flex-wrap: wrap; }
+.hist-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.hist-period { margin: 8px 0 2px; }
+.hist-lab { font-size: 12px; color: var(--chart-ink, #4A443F); }
+.hist-latest { margin: 4px 0; font: 400 12px var(--sans); }
+.hist-latest b { font: 500 13px var(--mono); }
+.nav-svg { display: block; width: 100%; height: 46px; cursor: grab; touch-action: none; margin-top: 4px; }
+.nav-bg { fill: transparent; stroke: var(--hair); }
+.nav-line { fill: none; stroke: var(--ink); stroke-opacity: 0.6; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nav-shade { fill: var(--bg); opacity: 0.55; }
+.nav-window { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+@media (max-width: 900px) { .hist-grid { grid-template-columns: 1fr; } }
+
+/* L2-3: policy rates, overlay, comparison pins, navigator handles, splice marker */
+.control-check .check { display: inline-flex; align-items: center; gap: 6px; height: 32px; font: 400 13px var(--sans); }
+.policy-band { fill: var(--accent); fill-opacity: 0.12; stroke: none; }
+.policy-line { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 6 4; opacity: 0.8; }
+.policy-label { font: 500 10.5px var(--sans); }
+.policy-step { fill: none; stroke-width: 1.5; }
+.policy-line-m { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.hv-sw-policy { background: var(--accent); opacity: 0.35; }
+.hv-note { color: var(--muted); font: 400 10.5px var(--sans); margin-top: 2px; }
+.key-band { display: inline-block; width: 18px; height: 8px; vertical-align: middle; margin-right: 4px; background: var(--accent); opacity: 0.18; }
+.pol-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 28px; margin-top: 12px; }
+.pol-card { border-top: 1px solid var(--ink); padding-top: 10px; min-width: 0; }
+.pol-legend { margin: 4px 0; font: 400 11.5px var(--sans); }
+.pol-legend .cv-key { white-space: normal; }   /* long BoJ labels wrap instead of widening the page (decision 54(10)) */
+.pol-summary { margin: 8px 0 4px; padding-left: 18px; font: 400 12px/1.6 var(--sans); }
+.pol-summary b { font-weight: 600; }
+.nav-handle { fill: #fff; stroke: var(--accent); stroke-width: 1.2; cursor: ew-resize; vector-effect: non-scaling-stroke; }
+.splice-mark { stroke: var(--cv-de); stroke-width: 1; stroke-dasharray: 4 3; }
+.splice-label { font: 400 10px var(--sans); }
+.cmp-pin-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+@media (max-width: 900px) { .pol-grid { grid-template-columns: 1fr; } }
+
+/* L2-4: US macro panel, CPI overlay, BoJ eras */
+.macro-table th[scope="row"] { text-align: left; font-weight: 600; padding-right: 14px; }
+.macro-table td { vertical-align: top; }
+.small { font: 400 10.5px var(--sans); color: var(--muted); }
+.hline { stroke-width: 1.4; stroke-dasharray: 2 3; }
+.hline-label { font: 400 10.5px var(--sans); }
+.eras { margin: 8px 0; font: 400 12px var(--sans); }
+.eras summary { cursor: pointer; color: var(--ink); }
+#cv-cpi-mode { font: 400 12px var(--sans); height: 26px; margin-left: 4px; }
+
+/* L2-5: per-country macro panels */
+.macro-panel { margin-top: 10px; font: 400 12px var(--sans); }
+.macro-panel > summary { cursor: pointer; font: 600 12.5px var(--sans); margin-bottom: 4px; }
+.macro-panel .macro-table { font-size: 11.5px; }
+
+/* L2-5b: freshness line and the refresh message */
+.cv-fresh { margin: 4px 0 0; font: 400 11px/1.4 var(--sans); color: var(--muted); }
+.cv-fresh.warn, .cv-refresh-msg.warn { color: var(--warn-text); }
+.cv-refresh-msg:empty { display: none; }
+#cv-refresh:disabled { opacity: .6; cursor: progress; }
+
+/* Release-calendar strip under the header (decision 61, C1). */
+.cv-strip { margin: 0 0 8px; font: 400 12.5px/1.6 var(--sans); color: var(--ink); }
+.cv-strip .lbl { color: var(--muted); margin-right: 6px; }
+.cv-strip a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.cv-strip .t { font-family: var(--mono); font-size: 12px; }
+.cv-strip .sep { color: var(--muted); margin: 0 6px; }
+.cv-strip .none { color: var(--muted); }
+.cv-strip a.past { color: var(--muted); }
+.cv-strip .act { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ink); }
+.cv-strip .act.bw-better { color: var(--pos); }   /* decision 110 B5: the published better/worse code */
+.cv-strip .act.bw-worse { color: var(--neg); }
+.cv-strip .sur { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+
+/* L2-6b: real yields and breakevens (decision 65). Dashing marks "real"; colours stay the country palette. */
+.cv-chart .curve-real { stroke-dasharray: 6 3; stroke-width: 1.6; }
+.be-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 6px; }
+.be-table { border-collapse: collapse; font: 400 12.5px var(--sans); }
+.be-table caption { text-align: left; font: 600 12px var(--sans); padding-bottom: 4px; }
+.be-table th { text-align: right; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--hair); padding: 3px 0 3px 10px; }
+.be-table th:first-child, .be-table td:first-child { text-align: left; padding-left: 0; }
+.be-table td { text-align: right; font-family: var(--mono); padding: 3px 0 3px 10px; border-bottom: 1px solid var(--hair); }
+.be-caveat { font: 400 11.5px/1.45 var(--sans); color: var(--muted); }
+.be-tenors { margin-left: 8px; }
+@media (max-width: 900px) { .be-tables { grid-template-columns: 1fr; } }
+
+/* Wide macro tables scroll inside their panel at phone width instead of widening the page (L2-6b check, 390 px). */
+.macro-panel { overflow-x: auto; }
+
+/* L2-7a: the 2s10s line on each curve card. */
+.cv-slope { margin: 2px 0 6px; font: 400 12px/1.4 var(--sans); color: var(--ink); }
+
+/* L2-7b: the Slopes section (decision 68). */
+.cv-chart .zero-line { stroke: var(--ink); stroke-width: 1.4; }
+.sl-controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 6px 0 10px; font: 400 12px var(--sans); }
+.sl-controls .cv-range { flex-wrap: wrap; }
+.sl-note { color: var(--muted); font: 400 11.5px var(--sans); }
+.sl-table-wrap { overflow-x: auto; margin-top: 6px; }
+.sl-rules { margin: 6px 0 0; padding-left: 16px; font: 400 11.5px/1.45 var(--sans); color: var(--muted); }
+.sl-how { margin-top: 10px; font: 400 12px var(--sans); }
+
+/* In-page section links (decision 69(4)): sticky under the header; they wrap at phone width. */
+.cv-toc { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0; margin: 0 0 8px; background: var(--bg); border-bottom: 1px solid var(--hair); font: 400 12px/1.5 var(--sans); }
+.cv-toc a { color: var(--ink); text-decoration: none; white-space: nowrap; }
+.cv-toc a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cv-section, .cv-anchor { scroll-margin-top: 64px; }
+.cv-anchor { display: block; height: 0; }
+@media (max-width: 640px) { .cv-toc { gap: 2px 10px; font-size: 11.5px; } .cv-section, .cv-anchor { scroll-margin-top: 96px; } }
+/* Decision 88(5): per-pin overlays; the "pinned dates too" switches and the levels toggle of the spread table */
+.pins-too { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.pins-too button, .sp-levels { border: 1px solid var(--hair); background: transparent; border-radius: 10px; padding: 1px 8px; font: 500 11px var(--sans); cursor: pointer; color: var(--muted); }
+.pins-too button[aria-pressed="true"], .sp-levels[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.pins-too button:disabled { opacity: 0.45; cursor: default; }
+.policy-pin { stroke-width: 1.2; fill: none; }
+.hline-pin { stroke-width: 1.2; }
+/* 88(3): with levels hidden the table fits a medium card: the label wraps, cells are tighter */
+.sp-table th, .sp-table td { padding: 3px 4px; }
+.sp-table td.sp-label { white-space: normal; min-width: 6.5em; }
+/* Decision 89(4): Copy link */
+.copy-status { font: 400 11px var(--sans); color: var(--muted); min-height: 14px; display: block; }
+.copy-field { width: 100%; max-width: 420px; font: 400 11px var(--mono); padding: 3px 6px; border: 1px solid var(--hair); background: transparent; color: var(--ink); }
+/* Decision 90(6): on-chart labels; 90(9): the y-axis bound markers */
+.ybound { stroke: none; }
+/* Decision 90(8): table words never break inside a word */
+.sp-table td, .sp-table th { overflow-wrap: normal; word-break: keep-all; }
+/* Decision 91(6): the side panel. From 1,440 px the sheet (1,080 px with its padding) moves left and the panel sits in
+   the right margin, fixed while the page scrolls; 1,080 + 300 - 16 = 1,364 px, which fits a 1,440 px window with its
+   scroll bar. Below, a closed disclosure above the country charts. */
+.cv-panel { margin: 10px 0 4px; font: 400 12px var(--sans); }
+.cv-panel > summary { cursor: pointer; font: 600 12.5px var(--sans); }
+.cv-panel-body { border: 1px solid var(--hair); border-radius: 4px; padding: 8px 10px; margin-top: 6px; background: var(--bg); }
+.pn-h { font: 600 12.5px var(--sans); margin: 10px 0 4px; }
+.pn-note { margin: 0; }
+.pn-day { margin: 4px 0 6px; }
+.pn-day-h { font: 600 11.5px var(--sans); color: var(--ink); }
+.pn-events { list-style: none; margin: 2px 0 0; padding: 0; }
+.pn-events li { line-height: 1.35; }
+.pn-time { font: 400 11px var(--mono); color: var(--chart-ink); }
+.pn-ccy { font: 600 10.5px var(--sans); color: var(--chart-ink); }
+.pn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 22px; }
+.pn-country { margin: 6px 0 8px; min-width: 0; }
+.pn-country h4 { font: 600 12px var(--sans); margin: 0 0 2px; }
+.pn-country h4 a { color: var(--ink); }
+.pn-table { border-collapse: collapse; }
+.pn-table th { text-align: left; font-weight: 400; color: var(--chart-ink); padding: 1px 6px 1px 0; white-space: nowrap; }
+.pn-table td { padding: 1px 0 1px 6px; vertical-align: top; }
+.pn-table td.num { font: 500 11.5px var(--mono); text-align: right; white-space: nowrap; }
+.pn-per { font: 400 10.5px var(--mono); color: var(--chart-ink); }
+.pn-stale { color: var(--neg); }
+@media (min-width: 1440px) {
+  /* Decision 108(4): open, the sheet takes the width beside the fixed 300 px panel (16 px margins), under the 1,700 px cap */
+  body.cv-wide-panel .cv-sheet { margin-left: max(16px, calc((100% - 332px - 1700px) / 2)); margin-right: 332px; }
+  body.cv-wide-panel .cv-panel { position: fixed; z-index: 4; top: 64px; width: 300px; margin: 0;
+    right: 16px; left: auto; max-height: calc(100vh - 80px); overflow-y: auto; }
+  body.cv-wide-panel .cv-panel > summary { display: none; }
+  body.cv-wide-panel .cv-panel-body { margin-top: 0; }
+}
+/* Decision 93(3): the curve legend: one style key, then one entry per date */
+.lg-style { display: block; font: 400 11px var(--sans); color: var(--chart-ink); margin-bottom: 2px; }
+.lg-item { white-space: nowrap; }
+.lg-key { vertical-align: middle; margin-right: 4px; overflow: visible; }
+.lg-dates { display: inline; }
+.lg-tail { color: var(--chart-ink); }
+.pin-shape { stroke: var(--bg); stroke-width: 0.8; }
+
+/* Decision 94(5): the Macro comparison */
+.mc-disc > summary { cursor: pointer; list-style-position: outside; }
+.mc-disc > summary h2 { display: inline; }
+.mc-controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 8px 0 10px; font: 400 12.5px var(--sans); }
+.mc-controls select { font: inherit; padding: 2px 4px; }
+.mc-controls #mc-swap { font: inherit; padding: 2px 8px; cursor: pointer; }
+#mc-body { overflow-x: auto; }
+.mc-table { font-size: 12px; }
+.mc-table th[scope="row"] { text-align: left; font-weight: 600; padding-right: 14px; }
+.mc-table td { vertical-align: top; }
+.mc-table .mc-per { color: var(--chart-ink, #4A443F); font-size: 11.5px; white-space: nowrap; }
+.mc-table .mc-note { font-size: 11.5px; color: var(--chart-ink, #4A443F); max-width: 260px; }
+.mc-chart { margin-top: 16px; }
+.mc-ind { flex-wrap: wrap; }
+.mc-levels { margin-left: 10px; font: 400 12px var(--sans); white-space: nowrap; }
+.mc-credit { margin-top: 6px; }
+
+/* Decision 97(6): the side panel's auction links like the page's other links (ink, no underline until hover) */
+.pn-auctions a { color: var(--ink); text-decoration: none; }
+.pn-auctions a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Decision 107(4), V4: the freshness dot beside "Source" (colour by the status already computed) */
+.fresh-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; vertical-align: middle; background: #A8A29C; }
+.fresh-dot.fresh-green { background: #4E7D5B; }
+.fresh-dot.fresh-amber { background: #C08A2E; }
+.fresh-dot.fresh-red { background: #A3433A; }
+.fresh-dot.fresh-grey { background: #A8A29C; }
+details.disc > .cv-fresh:first-of-type { margin-top: 6px; }
+
+/* Decision 107(2), V2: the readings panel starts closed and takes no width; the header toggle opens it */
+.cv-panel[hidden] { display: none; }
+#cv-readings[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
+
+/* Decision 107(9): the section links stay pinned; the section in view is highlighted */
+.cv-toc a.active { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+
+/* Decision 107(3), V3: cards side by side align their rows (title, subtitle, slope, chart, legend, Source, spread table,
+   Macro) through a shared row template; a shorter row gets space below it, nothing is stretched. */
+@supports (grid-template-rows: subgrid) {
+  .cv-grid { row-gap: 0; }
+  .cv-card { display: grid; grid-template-rows: subgrid; grid-row: span 8; align-content: start; margin-bottom: 22px; }
+  .cv-card > * { align-self: start; min-width: 0; }
+  .cv-card > .cv-row-empty { margin: 0; }
+}
+
+/* Decision 107(6), V6: a thin rule between the conversion table's maturity groups; 107(10) S2: "interp." in grey */
+.cmp-table tr.grp-first td { border-top: 1px solid var(--chart-ink); }
+.hv-interp { font-style: italic; }
+
+/* Decision 108(4): with the readings panel closed the /curves sheet is the window width minus the page margins, capped at
+   1,700 px and centred; prose keeps a reading width of about 90 characters; charts and tables use the card width. */
+.cv-sheet { max-width: 1700px; box-sizing: border-box; }
+.cv-sheet p.caption, .cv-sheet details.how > p, .cv-sheet .cv-section > p, .cv-sheet .mc-table .mc-note { max-width: 90ch; }
+.cv-readings-hint { margin-left: 6px; }   /* 129 C2 */
+
+/* Decision 137 (F1): at phone width the date row wraps, so the readings hint (129 C2) never widens the page. */
+@media (max-width: 640px) {
+  .date-nav { flex-wrap: wrap; max-width: 100%; }
+  .cv-readings-hint { margin-left: 0; flex-basis: 100%; }
+}

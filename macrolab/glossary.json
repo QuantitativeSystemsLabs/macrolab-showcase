@@ -1,0 +1,620 @@
+{
+  "_about": "Decision 172(5): one glossary read by every page. Each entry: the spelled-out form, a one-line definition and its source. Contract roots keep their codes (CL is WTI crude oil, ES the E-mini S&P 500); expected shortfall is never written ES alone.",
+  "terms": {
+    "Mkt-RF": {
+      "full": "market minus risk-free",
+      "definition": "the value-weighted return of all CRSP US firms listed on the NYSE, AMEX or NASDAQ with share code 10 or 11, minus French's one-month Treasury bill rate (Ibbotson Associates through May 2024; the ICE BofA US 1-Month Treasury Bill Index from June 2024)",
+      "source": "Kenneth R. French Data Library, 5-factor 2x3 description"
+    },
+    "RF": {
+      "full": "risk-free rate (French)",
+      "definition": "French's one-month Treasury bill rate; MacroLab's own default risk-free rate is DTB3, the 3-month bill (Section 5)",
+      "source": "Kenneth R. French Data Library; build spec Section 5"
+    },
+    "SMB": {
+      "full": "small minus big",
+      "definition": "small-company stocks' return minus large-company stocks'; in FF3 and Carhart 4 from the size and book-to-market sort only, in FF5 the average of three sorts (book-to-market, operating profitability, investment)",
+      "source": "Kenneth R. French Data Library; decision 164"
+    },
+    "HML": {
+      "full": "high minus low",
+      "definition": "high book-to-market (value) stocks' return minus low book-to-market (growth) stocks'",
+      "source": "Kenneth R. French Data Library"
+    },
+    "RMW": {
+      "full": "robust minus weak",
+      "definition": "high operating profitability stocks' return minus low",
+      "source": "Kenneth R. French Data Library"
+    },
+    "CMA": {
+      "full": "conservative minus aggressive",
+      "definition": "the return of companies that invest little minus those that invest heavily",
+      "source": "Kenneth R. French Data Library"
+    },
+    "Mom": {
+      "full": "momentum (Fama–French)",
+      "definition": "prior-return winners minus losers, the return from month t−12 to t−2 (the latest month skipped), a long/short factor; distinct from MTUM",
+      "source": "Kenneth R. French Data Library, momentum description"
+    },
+    "MTUM": {
+      "full": "iShares MSCI USA Momentum Factor ETF",
+      "definition": "a long-only momentum tilt, a price factor in Lab 1's macro model",
+      "source": "build spec Section 4.2"
+    },
+    "FF3": {
+      "full": "Fama–French three-factor model",
+      "definition": "Mkt-RF, SMB and HML",
+      "source": "decision 164"
+    },
+    "FF5": {
+      "full": "Fama–French five-factor model",
+      "definition": "Mkt-RF, SMB, HML, RMW and CMA",
+      "source": "decision 164"
+    },
+    "Carhart 4": {
+      "full": "Carhart four-factor model",
+      "definition": "FF3 plus Mom",
+      "source": "decision 164"
+    },
+    "CRSP": {
+      "full": "Center for Research in Security Prices",
+      "definition": "the stock database behind French's factors",
+      "source": "Kenneth R. French Data Library"
+    },
+    "NYSE": {
+      "full": "New York Stock Exchange",
+      "definition": "a US stock exchange",
+      "source": "Kenneth R. French Data Library"
+    },
+    "AMEX": {
+      "full": "American Stock Exchange",
+      "definition": "a US stock exchange (now NYSE American)",
+      "source": "Kenneth R. French Data Library"
+    },
+    "NASDAQ": {
+      "full": "Nasdaq Stock Market",
+      "definition": "a US stock exchange",
+      "source": "Kenneth R. French Data Library"
+    },
+    "TSMOM": {
+      "full": "time-series momentum",
+      "definition": "a trend rule: long a future after a positive 12-month return, short after a negative one, sized to equal volatility",
+      "source": "decisions 154–155"
+    },
+    "AQR": {
+      "full": "AQR Capital Management",
+      "definition": "an investment manager (AQR Capital Management, LLC): the manager of AQMIX and the publisher of the monthly TSMOM factor series",
+      "source": "decision 158"
+    },
+    "CTA": {
+      "full": "commodity trading advisor",
+      "definition": "a managed-futures fund manager, often a trend follower",
+      "source": "decision 154"
+    },
+    "OLS": {
+      "full": "ordinary least squares",
+      "definition": "the regression fit that minimises the sum of squared residuals",
+      "source": "build spec Section 6"
+    },
+    "NW": {
+      "full": "Newey–West",
+      "definition": "standard errors robust to autocorrelation and heteroskedasticity",
+      "source": "build spec Section 6"
+    },
+    "SE": {
+      "full": "standard error",
+      "definition": "the estimated standard deviation of an estimate",
+      "source": "build spec Section 5"
+    },
+    "CI": {
+      "full": "confidence interval",
+      "definition": "a range that covers the true value with the stated probability under the model",
+      "source": "build spec Section 5"
+    },
+    "VIF": {
+      "full": "variance inflation factor",
+      "definition": "how much a coefficient's variance grows because its column overlaps the others; flagged above 5",
+      "source": "build spec Section 6"
+    },
+    "Std. β": {
+      "full": "standardised beta",
+      "definition": "β̂ × the factor's standard deviation: the effect of a one-standard-deviation factor move in the series' own units (not divided by the series' standard deviation)",
+      "source": "build spec Section 6"
+    },
+    "SST": {
+      "full": "total sum of squares",
+      "definition": "Σ(y − ȳ)²; SST = SSR + SSE",
+      "source": "build spec Section 6"
+    },
+    "SSR": {
+      "full": "regression sum of squares",
+      "definition": "Σ(ŷ − ȳ)², the explained part",
+      "source": "build spec Section 6"
+    },
+    "SSE": {
+      "full": "error sum of squares",
+      "definition": "Σe², the residual part",
+      "source": "build spec Section 6"
+    },
+    "CAGR": {
+      "full": "compound annual growth rate",
+      "definition": "the constant yearly growth rate that gives the ending wealth",
+      "source": "build spec Section 5"
+    },
+    "HM": {
+      "full": "Henriksson–Merton",
+      "definition": "the market-timing model with the term max(0, market excess return)",
+      "source": "build spec Section 6"
+    },
+    "TM": {
+      "full": "Treynor–Mazuy",
+      "definition": "the market-timing model with the term (market excess return)²",
+      "source": "build spec Section 6"
+    },
+    "VaR": {
+      "full": "value at risk",
+      "definition": "the loss exceeded with the stated small probability over the horizon",
+      "source": "build spec Section 5"
+    },
+    "ES (expected shortfall)": {
+      "full": "expected shortfall",
+      "definition": "the mean of the returns at or below VaR, shown as a loss (Lab 1; Lab 3: the mean of the losses at or beyond VaR); on MacroLab's pages ES alone means the E-mini S&P 500 root",
+      "source": "build spec Section 5; decision 116"
+    },
+    "CVaR": {
+      "full": "conditional value at risk",
+      "definition": "conditional value at risk: the same quantity as expected shortfall, the mean of the returns at or below VaR",
+      "source": "build spec Section 5"
+    },
+    "CL": {
+      "full": "WTI crude oil futures root",
+      "definition": "NYMEX Light Sweet Crude Oil (West Texas Intermediate)",
+      "source": "CME Group contract specifications"
+    },
+    "ES": {
+      "full": "E-mini S&P 500 futures root",
+      "definition": "the CME E-mini S&P 500 futures contract",
+      "source": "CME Group contract specifications"
+    },
+    "WTI": {
+      "full": "West Texas Intermediate",
+      "definition": "the US light sweet crude oil grade behind NYMEX's CL contract",
+      "source": "CME Group contract specifications"
+    },
+    "DTB3": {
+      "full": "3-month Treasury bill (FRED series DTB3)",
+      "definition": "MacroLab's default risk-free rate",
+      "source": "build spec Section 5"
+    },
+    "FRED": {
+      "full": "Federal Reserve Economic Data",
+      "definition": "the St. Louis Fed's data service",
+      "source": "build spec Section 4.2"
+    },
+    "ETF": {
+      "full": "exchange-traded fund",
+      "definition": "a fund whose shares trade on an exchange",
+      "source": "build spec Section 4"
+    },
+    "NAV": {
+      "full": "net asset value",
+      "definition": "a fund's assets minus its liabilities, per share",
+      "source": "build spec Section 4"
+    },
+    "USD": {
+      "full": "US dollar",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "CME": {
+      "full": "Chicago Mercantile Exchange",
+      "definition": "the exchange of the equity, FX and other futures",
+      "source": "CME Group"
+    },
+    "CBOT": {
+      "full": "Chicago Board of Trade",
+      "definition": "the exchange of the US Treasury futures",
+      "source": "CME Group"
+    },
+    "NYMEX": {
+      "full": "New York Mercantile Exchange",
+      "definition": "the exchange of the crude oil futures",
+      "source": "CME Group"
+    },
+    "COMEX": {
+      "full": "Commodity Exchange",
+      "definition": "the exchange of the gold futures",
+      "source": "CME Group"
+    },
+    "VIX": {
+      "full": "Cboe Volatility Index",
+      "definition": "the S&P 500's 30-day implied volatility",
+      "source": "Cboe"
+    },
+    "NFP": {
+      "full": "non-farm payrolls",
+      "definition": "the monthly change in US employment outside farming, from the Bureau of Labor Statistics' Employment Situation release",
+      "source": "U.S. Bureau of Labor Statistics, The Employment Situation"
+    },
+    "KS": {
+      "full": "Kolmogorov–Smirnov test",
+      "definition": "a test of whether a sample comes from a stated distribution, here whether a run's p-values are uniform between 0 and 1, from the largest gap between the two cumulative distributions",
+      "source": "Kolmogorov (1933); Smirnov (1948); scipy.stats.kstest"
+    },
+    "SHA-256": {
+      "full": "Secure Hash Algorithm, 256-bit",
+      "definition": "a 64-hexadecimal-digit fingerprint of a file's bytes; any change to the file changes it, so it pins an exact version",
+      "source": "NIST FIPS 180-4, Secure Hash Standard"
+    },
+    "TIPS": {
+      "full": "Treasury Inflation-Protected Securities",
+      "definition": "US Treasury bonds indexed to inflation; their yield is a real yield",
+      "source": "build spec Section 1"
+    },
+    "CPI": {
+      "full": "consumer price index",
+      "definition": "a measure of consumer prices",
+      "source": "build spec Section 1"
+    },
+    "HICP": {
+      "full": "harmonised index of consumer prices",
+      "definition": "the euro area's consumer price measure",
+      "source": "build spec Section 1"
+    },
+    "GDP": {
+      "full": "gross domestic product",
+      "definition": "the value of an economy's output",
+      "source": "build spec Section 1"
+    },
+    "PCE": {
+      "full": "personal consumption expenditures",
+      "definition": "the US Bureau of Economic Analysis's consumer spending and its price index",
+      "source": "build spec Section 1"
+    },
+    "ECB": {
+      "full": "European Central Bank",
+      "definition": "the euro area's central bank",
+      "source": "build spec Section 1"
+    },
+    "BoE": {
+      "full": "Bank of England",
+      "definition": "the UK's central bank",
+      "source": "build spec Section 1"
+    },
+    "BoJ": {
+      "full": "Bank of Japan",
+      "definition": "Japan's central bank",
+      "source": "build spec Section 1"
+    },
+    "OECD": {
+      "full": "Organisation for Economic Co-operation and Development",
+      "definition": "a source of as-known macro editions",
+      "source": "build spec Section 1"
+    },
+    "ONS": {
+      "full": "Office for National Statistics",
+      "definition": "the UK's statistics office",
+      "source": "build spec Section 1"
+    },
+    "DXY": {
+      "full": "US Dollar Index",
+      "definition": "ICE's index of the dollar against six currencies",
+      "source": "decision 114(2)(h)"
+    },
+    "ICE": {
+      "full": "Intercontinental Exchange",
+      "definition": "the publisher of DXY and the BofA bill index",
+      "source": "decision 114(2)(h)"
+    },
+    "EWMA": {
+      "full": "exponentially weighted moving average",
+      "definition": "a weighted average whose weights fall geometrically with age",
+      "source": "decision 154"
+    },
+    "PSD": {
+      "full": "positive semi-definite",
+      "definition": "a matrix with no negative eigenvalues, as every covariance matrix must be",
+      "source": "decision 119"
+    },
+    "ATR": {
+      "full": "average true range",
+      "definition": "the mean daily range including gaps from the prior close",
+      "source": "build spec Section 10"
+    },
+    "FX": {
+      "full": "foreign exchange",
+      "definition": "currencies",
+      "source": "—"
+    },
+    "PDF": {
+      "full": "Portable Document Format",
+      "definition": "a document file format",
+      "source": "—"
+    },
+    "AAA": {
+      "full": "triple-A credit rating",
+      "definition": "the highest rating; the ECB's AAA curve uses only AAA-rated euro area government bonds, a set that changes with ratings",
+      "source": "ECB yield curve methodology; decision 102(5)"
+    },
+    "ACT/360": {
+      "full": "actual/360 day count",
+      "definition": "interest accrues over the actual days, on a 360-day year (money-market convention, Bubills)",
+      "source": "decision 101(2)"
+    },
+    "ACT/ACT": {
+      "full": "actual/actual day count",
+      "definition": "interest accrues over the actual days of each coupon period (ICMA convention, coupon Bunds)",
+      "source": "decision 101(2)"
+    },
+    "ALFRED": {
+      "full": "Archival Federal Reserve Economic Data",
+      "definition": "the St. Louis Fed's archive of past data vintages, the US as-known values",
+      "source": "decision 34"
+    },
+    "API": {
+      "full": "application programming interface",
+      "definition": "a publisher's documented address for machine-readable data",
+      "source": "—"
+    },
+    "BEA": {
+      "full": "Bureau of Economic Analysis",
+      "definition": "the US agency publishing GDP and PCE",
+      "source": "decision 76"
+    },
+    "BLS": {
+      "full": "Bureau of Labor Statistics",
+      "definition": "the US agency publishing CPI, PPI and unemployment",
+      "source": "decision 76"
+    },
+    "CET": {
+      "full": "Central European Time",
+      "definition": "Frankfurt time (CEST in summer)",
+      "source": "—"
+    },
+    "CPIH": {
+      "full": "consumer price index including owner occupiers' housing costs",
+      "definition": "the UK's broader consumer price measure",
+      "source": "Bank of England yield curve notes"
+    },
+    "CSV": {
+      "full": "comma-separated values",
+      "definition": "a plain-text table file",
+      "source": "—"
+    },
+    "CUSIP": {
+      "full": "Committee on Uniform Securities Identification Procedures number",
+      "definition": "the nine-character identifier of a US security",
+      "source": "Fiscal Data"
+    },
+    "EFFR": {
+      "full": "effective federal funds rate",
+      "definition": "the volume-weighted median overnight fed funds rate, published by the New York Fed",
+      "source": "decision 76"
+    },
+    "ET": {
+      "full": "US Eastern Time",
+      "definition": "New York time (EST in winter, EDT in summer)",
+      "source": "—"
+    },
+    "EST": {
+      "full": "Eastern Standard Time",
+      "definition": "New York winter time, UTC−5",
+      "source": "—"
+    },
+    "FOMC": {
+      "full": "Federal Open Market Committee",
+      "definition": "the Federal Reserve's rate-setting committee",
+      "source": "—"
+    },
+    "IBKR": {
+      "full": "Interactive Brokers",
+      "definition": "Anvith's broker",
+      "source": "—"
+    },
+    "ICMA": {
+      "full": "International Capital Market Association",
+      "definition": "the body whose actual/actual convention prices euro government bonds",
+      "source": "decision 101(2)"
+    },
+    "IRS": {
+      "full": "interest rate statistics (ECB)",
+      "definition": "the ECB's long-term interest rates for convergence purposes; not interest rate swaps",
+      "source": "decision 13"
+    },
+    "ISIN": {
+      "full": "International Securities Identification Number",
+      "definition": "the twelve-character identifier of a security",
+      "source": "Bundesbank"
+    },
+    "JGB": {
+      "full": "Japanese government bond",
+      "definition": "a bond of the Japanese government",
+      "source": "decision 98"
+    },
+    "MoF": {
+      "full": "Ministry of Finance (Japan)",
+      "definition": "the publisher of the JGB curve and auction results",
+      "source": "decision 98"
+    },
+    "MRO": {
+      "full": "main refinancing operations",
+      "definition": "the ECB's main weekly lending rate",
+      "source": "decision 30"
+    },
+    "MTS": {
+      "full": "MTS (electronic government bond market)",
+      "definition": "the trading platform whose prices the Banque de France's CNO-TEC indices use",
+      "source": "item 16a"
+    },
+    "NIPA": {
+      "full": "National Income and Product Accounts",
+      "definition": "BEA's tables of GDP and its parts",
+      "source": "decision 76"
+    },
+    "OAT": {
+      "full": "Obligations assimilables du Trésor",
+      "definition": "French government bonds",
+      "source": "item 16a"
+    },
+    "P&L": {
+      "full": "profit and loss",
+      "definition": "the gain or loss in US dollars",
+      "source": "—"
+    },
+    "PCHIP": {
+      "full": "piecewise cubic Hermite interpolating polynomial",
+      "definition": "the monotone interpolation between published maturities",
+      "source": "decision 11"
+    },
+    "PMI": {
+      "full": "purchasing managers' index",
+      "definition": "a survey of business conditions; above 50 means expansion",
+      "source": "—"
+    },
+    "PPI": {
+      "full": "producer price index",
+      "definition": "a measure of prices received by producers",
+      "source": "decision 34"
+    },
+    "RPI": {
+      "full": "retail prices index",
+      "definition": "the UK's older inflation index, to which index-linked gilts are linked",
+      "source": "decision 63"
+    },
+    "SAAR": {
+      "full": "seasonally adjusted annual rate",
+      "definition": "a quarter's growth compounded to a year",
+      "source": "decision 37"
+    },
+    "SOMA": {
+      "full": "System Open Market Account",
+      "definition": "the Federal Reserve's own holdings; its auction awards sit outside the offering",
+      "source": "decision 97(1)"
+    },
+    "TARGET": {
+      "full": "Trans-European Automated Real-time Gross settlement Express Transfer system",
+      "definition": "the euro area's payment system; its open days are the ECB's publication days",
+      "source": "decision 102(5)"
+    },
+    "UTC": {
+      "full": "Coordinated Universal Time",
+      "definition": "the reference time zone",
+      "source": "—"
+    },
+    "YTD": {
+      "full": "year to date",
+      "definition": "from the start of the calendar year",
+      "source": "—"
+    },
+    "EUR": {
+      "full": "euro",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "GBP": {
+      "full": "pound sterling",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "JPY": {
+      "full": "Japanese yen",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "AUD": {
+      "full": "Australian dollar",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "CAD": {
+      "full": "Canadian dollar",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "CHF": {
+      "full": "Swiss franc",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "CNY": {
+      "full": "Chinese yuan",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "NZD": {
+      "full": "New Zealand dollar",
+      "definition": "the currency",
+      "source": "—"
+    },
+    "H.4.1": {
+      "full": "Factors Affecting Reserve Balances (Federal Reserve statistical release H.4.1)",
+      "definition": "the Federal Reserve's weekly balance sheet, published each Thursday at 16:30 New York with Wednesday levels and week averages",
+      "source": "Federal Reserve Board, H.4.1 release page"
+    },
+    "TGA": {
+      "full": "Treasury General Account",
+      "definition": "the US Treasury's operating cash account at the Federal Reserve; a rise drains bank reserves",
+      "source": "US Treasury, Daily Treasury Statement; Federal Reserve H.4.1"
+    },
+    "RRP": {
+      "full": "reverse repurchase agreement",
+      "definition": "the Federal Reserve sells a security and agrees to buy it back, taking cash out of the market for the term",
+      "source": "Federal Reserve Bank of New York, repo and reverse repo operations"
+    },
+    "ON RRP": {
+      "full": "overnight reverse repurchase agreement facility",
+      "definition": "the Federal Reserve's daily fixed-rate overnight reverse repo operation, open to money funds and other eligible counterparties",
+      "source": "Federal Reserve Bank of New York, repo and reverse repo operations"
+    },
+    "SRF": {
+      "full": "Standing Repo Facility",
+      "definition": "the Federal Reserve's standing overnight repo operations, effective 29 July 2021; renamed standing repo operations, full allotment from 11 December 2025",
+      "source": "Federal Reserve Bank of New York, repo and reverse repo operations, Operating Policy Statement of 28 July 2021"
+    },
+    "OAS": {
+      "full": "option-adjusted spread",
+      "definition": "a bond index's yield spread over Treasuries after removing the value of embedded options",
+      "source": "ICE Data Indices, LLC (via FRED)"
+    },
+    "DTS": {
+      "full": "Daily Treasury Statement",
+      "definition": "the US Treasury's daily report of cash and debt operations, including the Treasury General Account's balance",
+      "source": "US Treasury, Fiscal Data"
+    },
+    "BofA": {
+      "full": "Bank of America",
+      "definition": "part of the index family name ICE BofA (ICE Data Indices, formerly BofA Merrill Lynch indices)",
+      "source": "ICE Data Indices, LLC"
+    },
+    "XML": {
+      "full": "Extensible Markup Language",
+      "definition": "a text format for structured data; the Federal Reserve Board publishes H.4.1 as an XML file",
+      "source": "Federal Reserve Board, H.4.1 release page"
+    },
+    "SDMX": {
+      "full": "Statistical Data and Metadata eXchange",
+      "definition": "an international standard for exchanging statistical series, used by the Board's H.4.1 XML file",
+      "source": "Federal Reserve Board, H.4.1 release page"
+    },
+    "FRB": {
+      "full": "Federal Reserve Board",
+      "definition": "the Board of Governors of the Federal Reserve System, publisher of H.4.1",
+      "source": "Federal Reserve Board"
+    },
+    "LLC": {
+      "full": "limited liability company",
+      "definition": "a form of company, as in ICE Data Indices, LLC",
+      "source": "—"
+    },
+    "MDE": {
+      "full": "minimum detectable effect",
+      "definition": "the smallest true effect per observation a test segment detects with the stated power at the stated significance level",
+      "source": "research kit, ai-systems/tools/feasibility.py (decision 186)"
+    },
+    "SR": {
+      "full": "Sharpe ratio",
+      "definition": "the annualised mean excess return divided by its annualised standard deviation (Section 5)",
+      "source": "build spec Section 5; research kit (decision 186)"
+    }
+  }
+}
