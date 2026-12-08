@@ -1,4 +1,4 @@
-"""Decision 152: the decision 151 answers (Claude Chat's audit; Anvith, 28 November 2026)."""
+"""Decision 152: the decision 151 answers (Claude Chat's audit, 28 November 2026)."""
 
 import json
 import sys

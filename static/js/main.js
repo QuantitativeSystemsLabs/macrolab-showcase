@@ -6,6 +6,7 @@
 
 import { listSeries, listSynthetic, getTearsheet, listFactors, getRegression, listModelFactors } from "./api.js";
 import { toggleList, nextOff, keepOff } from "./factor_toggles.js";   // decision 192
+import { enhanceSelect } from "./picker.js";                            // decision 210(1)
 import { renderControls as renderRegControls, renderResults as renderRegResults, renderScatter, renderAddedVariable, renderRolling, howParts as regHowParts } from "./regression.js";
 import { drawChart } from "./chart.js";
 import { renderMetrics, metricsFromJs } from "./metrics.js";
@@ -155,7 +156,7 @@ function renderProvenance(data) {
   if ((data.estimated_periods || []).length) {               // decision 82(4)
     parts.push(`<strong>Estimated:</strong> ${escapeHtml(data.estimated_periods.join(", "))} (from the latest report; revised in the next one)`);
   }
-  if (data.vehicle === "fixture" || data.provenance === "synthetic" || data.vehicle === "listed_feeder" || data.benchmark) src.push(`<strong>Note:</strong> ${escapeHtml(data.series_notes)}`);
+  if (data.provenance === "synthetic" || data.vehicle === "listed_feeder" || data.benchmark) src.push(`<strong>Note:</strong> ${escapeHtml(data.series_notes)}`);
   $("provenance").innerHTML = parts.join(" · ") + disclosure("fund-source", "Source", `<p class="provenance">${src.join(" · ")}</p>`);
 
   renderWarnings(data.warnings);
@@ -204,6 +205,7 @@ function serverIsCurrent() {
 }
 
 function renderModules() {
+  if (!current) return;                        // decision 212: a control used before the first tear sheet arrived
   const stale = !serverIsCurrent();
   $("server-stale").hidden = !stale;
   for (const id of ["mod-variance", "mod-dist"]) $(id).hidden = stale;
@@ -299,7 +301,7 @@ function renderNumbers(firstRender) {
   const metrics = edited ? metricsFromJs(js, current) : current.metrics;
   metrics.annualized_return.cumulative = edited ? js.cumulative : current.cumulative_return;   // decision 92(4)
   const growth = edited ? { dates: current.growth.dates, wealth: js.wealth } : current.growth;
-  drawChart($("chart"), growth, firstRender);
+  drawChart($("chart"), growth, firstRender, current.holdout);
   $("callout-value").textContent = callout(edited ? js.cumulative : current.cumulative_return);
   renderMetrics($("metrics"), $("metrics-more"), metrics, current);
   renderMatrix($("matrix"), current.matrix, edits, firstRender, current.source_decimals || 1,
@@ -357,6 +359,11 @@ function render(data) {
   recompute();
   document.title = `${data.name} · MacroLab`;
   $("fund-name").textContent = data.name;
+  const simLink = $("fund-paths");                          // decision 205: the path simulator (full version only)
+  if (simLink) {
+    simLink.href = `/research/paths?key=${encodeURIComponent(data.slug)}`;
+    simLink.parentElement.hidden = data.provenance === "synthetic" || !!document.querySelector(".ml-demo");
+  }
   if (data.provenance === "synthetic") {                    // decision 80(7): never mistaken for a fund
     const tag = document.createElement("span");
     tag.className = "synthetic-tag";
@@ -519,18 +526,25 @@ async function init() {
   // decision 163: the funds first (the bare page still opens on a fund), then the benchmarks; 191(1.5): no Stocks group
   // (single stocks live in the Equity Lab, /research/equities)
   real = real.filter((s) => s.group !== "stock");
+  // decision 197: the user's own imports in their own group, after the benchmarks
+  const imported = real.filter((s) => s.group === "imported");
+  const portfolios = real.filter((s) => s.group === "portfolios");          // decision 203(5): saved portfolios
+  real = real.filter((s) => s.group !== "imported" && s.group !== "portfolios");
   const isFund = (s) => s.group !== "benchmark";
-  seriesList = [...real.filter(isFund), ...real.filter((s) => s.group === "benchmark"), ...synthetic];
+  seriesList = [...real.filter(isFund), ...real.filter((s) => s.group === "benchmark"), ...imported, ...portfolios, ...synthetic];
   const options = (xs) => xs.map((s) => `<option value="${escapeHtml(s.slug)}">${escapeHtml(s.name)}</option>`).join("");
   // Decision 80(7): synthetic series in their own group, never among the real ones.
   // decision 163: the benchmarks in their own group, named by ticker and index
   const funds = real.filter(isFund), benches = real.filter((s) => s.group === "benchmark");
   const benchOptions = benches.map((s) => `<option value="${escapeHtml(s.slug)}">${escapeHtml(benchmarkLabel(s))}</option>`).join("");
   const benchGroup = benches.length ? `<optgroup label="Benchmarks">${benchOptions}</optgroup>` : "";
-  $("fund-select").innerHTML = synthetic.length || benchGroup
-    ? `<optgroup label="Funds">${options(funds)}</optgroup>` + benchGroup +
+  const importGroup = imported.length ? `<optgroup label="Imported">${options(imported)}</optgroup>` : "";
+  const portGroup = portfolios.length ? `<optgroup label="Portfolios">${options(portfolios)}</optgroup>` : "";
+  $("fund-select").innerHTML = synthetic.length || benchGroup || importGroup || portGroup
+    ? `<optgroup label="Funds">${options(funds)}</optgroup>` + benchGroup + importGroup + portGroup +
       (synthetic.length ? `<optgroup label="Synthetic (not funds)">${options(synthetic)}</optgroup>` : "")
     : options(real);
+  enhanceSelect($("fund-select"), { label: "Search the series to open", placeholder: "Type a ticker or name" });   // 210(1)
 
   const fromHash = readHash();
   applyRegHash(fromHash.reg);                              // decision 192
@@ -748,7 +762,7 @@ async function init() {
     resizeTimer = setTimeout(() => {
       if (!current) return;
       const growth = edits.size ? { dates: current.growth.dates, wealth: js.wealth } : current.growth;
-      drawChart($("chart"), growth, false);
+      drawChart($("chart"), growth, false, current.holdout);
       renderModules();
       if (regResult) {
         renderScatter($("mod-reg"), regResult, regUi);

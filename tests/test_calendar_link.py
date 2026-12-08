@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from macrolab import calendar as cal
 from macrolab import calendar_link as cl
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 UTC = dt.timezone.utc
 
@@ -134,6 +135,7 @@ LATER = dt.datetime(2026, 11, 21, 20, tzinfo=UTC)
 # The table
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/macro/", "data/policy/")
 def test_the_repository_table_is_valid_against_stored_data():
     t = cl.load_map()
     exact = sorted(k for k, e in t.items() if e["kind"] == "exact")

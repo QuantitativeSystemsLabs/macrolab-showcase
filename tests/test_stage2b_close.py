@@ -14,6 +14,7 @@ import pytest
 from macrolab import lock as lk, macro_us as mu, net, policy as pol, sync, update as up
 from macrolab.sources import bea as beasrc
 from macrolab.sources import bls as blsrc
+import needs as nd                                  # decision 214(1): skip without what a test reads
 # Decision 124(2): how this file stays revision-proof against publishers' revisions.
 REVISION_WINDOW = 'US macro 6 years (78(2)); the fake BLS and BEA answers are built from the stored values themselves'
 
@@ -53,6 +54,7 @@ def test_cloud_source_up_to_date_with_the_last_data_commit(tmp_path, monkeypatch
     assert [Path(p).name for p in seen[0]] == ["us.meta.json"]
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_cloud_source_behind_is_judged_by_stored_against_expected(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     env, _ = fresh_env(tmp_path, "2026-11-19", "2026-11-22T21:56:00+00:00")
@@ -162,6 +164,7 @@ def run_macro(env, tmp):
     return ctx.outcome
 
 
+@nd.needs("data/macro/us/")
 def test_normal_run_posts_six_years_and_writes_a_revision_three_years_back(tmp_path):
     env, calls = macro_env(tmp_path, bump=(("CPIAUCSL", "2023-06-01"), 0.5))
     before = pd.read_csv(env.macro_dir / "CPIAUCSL.csv", index_col="date")["value"]
@@ -216,6 +219,7 @@ def test_sync_writes_one_event_with_the_pull_outcome(tmp_path, monkeypatch, kw, 
 # B4: the fed meta (78(5))
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/policy/fed.csv")
 def test_fed_meta_has_publisher_notes_and_no_local_path(tmp_path):
     policy = tmp_path / "policy"
     policy.mkdir()

@@ -168,9 +168,31 @@
 /* 151(3): the section links and the model bar stay at the top while scrolling; anchored sections sit below them
    (--fx-sticky-h is measured by the page). At phone width the links scroll with the page and the bar collapses to one
    row, "Model: NQ · 1 of 7 ▾", that opens the controls. */
-.fx-toc { position: sticky; top: 0; z-index: 7; margin: 0; }
-.fx-modelbar { position: sticky; top: var(--fx-toc-h, 0px); z-index: 6; background: var(--bg); padding: 4px 0 6px;
-  border-bottom: 1px solid var(--hair); margin: 0 0 8px; font: 400 12.5px/1.5 var(--sans); }
+.fx-toc { position: sticky; top: 0; z-index: 7; margin: 0; background: var(--bg); }
+/* 209(4): the settings in three labelled groups on a grid; they scroll with the page (the links stay sticky) */
+.fx-modelbar { position: static; z-index: 6; background: var(--bg); padding: var(--sp-2) 0 var(--sp-2);
+  border-bottom: 1px solid var(--hair); margin: 0 0 var(--sp-2); font: 400 12.5px/1.5 var(--sans); }
+.fx-mb-body.fx-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
+.fx-tgroup { border: 1px solid var(--hair); border-radius: 3px; margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.fx-tgroup > legend { font: 700 11px/1.4 var(--sans); text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  padding: 0 var(--sp-1); }
+.fx-tgroup .fx-field { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--sp-1); min-width: 0; margin: 0; }
+.fx-field > label { display: flex; flex-direction: column; gap: var(--sp-1); }
+.fx-flabel { font-weight: 600; color: var(--ink); }
+.fx-fhelp { font-size: 11.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.fx-tgroup select { max-width: 100%; }
+.fx-tgroup input[type=number] { width: 12em; max-width: 100%; }
+.fx-tgroup .pin-btn { align-self: flex-start; }
+.fx-tgroup .fx-acct-wrap > label { display: flex; flex-direction: column; gap: var(--sp-1); }
+.fx-tgroup .fx-fs-foot { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.fx-tgroup .fx-group { display: inline-flex; gap: var(--sp-2); }
+.fx-tgroup .fx-fs-wrap #fx-fs-boxes { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+@media (max-width: 900px) { .fx-mb-body.fx-groups { grid-template-columns: 1fr; } }
+.fx-more { margin: 0 0 var(--sp-3); font: 400 12.5px/1.5 var(--sans); }
+.fx-more > summary { cursor: pointer; color: var(--muted); }
+.fx-more > .fx-controls { margin-top: var(--sp-2); }
+.fx-scope { margin: var(--sp-5) 0 0; border-top: 1px solid var(--hair); padding-top: var(--sp-2); }
 .fx-mb-toggle { display: none; }
 .fx-mb-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .fx-mb-body select { font: 400 12.5px var(--sans); }
@@ -236,3 +258,10 @@
 .fx-roll-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .fx-roll-legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .fx-roll-leg[aria-pressed="false"] { opacity: 0.45; }
+
+/* decision 207(1): the TSMOM construction controls */
+.fx-ctl-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.fx-ctl-row input[type=number] { width: 6em; }
+.fx-tc-sector { margin-right: 14px; white-space: nowrap; }
+/* 210(2): the ranked strip with every instrument scrolls inside its box */
+.fx-strip-scroll { max-height: 640px; overflow-y: auto; }

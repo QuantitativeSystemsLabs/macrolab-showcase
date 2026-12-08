@@ -89,6 +89,15 @@ export function aqrNote(catalog, ui, view) {
   return ui && ui.model === "trend_aqr" ? aqrUnavailable(catalog, view) : "";
 }
 
+/** 193(0): the ETF line under the model buttons, as 192(8) for AQR: its daily-only sentence only under the ETF model;
+ *  its not-downloaded sentence wherever the preset is listed ("" otherwise). */
+export function etfNote(catalog, ui, view) {
+  const e = (catalog || []).find((f) => f.id === "etf_presets");
+  if (!e) return "";
+  if (e.available === false) return e.unavailable || "";
+  return usesEtf(ui) ? etfUnavailable(catalog, view) : "";
+}
+
 /** The model buttons; the Trend preset is disabled, with the sentence as its title, when the factor is missing. */
 export function modelButtons(catalog, ui, view) {
   const off = trendUnavailable(catalog);

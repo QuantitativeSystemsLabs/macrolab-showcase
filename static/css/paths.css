@@ -1,0 +1,11 @@
+/* Decision 205: Lab 5, the path simulator (on top of portfolio.css's layout classes). */
+.pa-warn { color: var(--warn-text); margin: 4px 0; max-width: 75ch; }
+#pa-fan .outer { fill: #844C4C; fill-opacity: 0.16; }
+#pa-fan .inner { fill: #844C4C; fill-opacity: 0.32; }
+#pa-fan .median { fill: none; stroke: #844C4C; stroke-width: 1.8; }
+#pa-fan .sample { fill: none; stroke: var(--muted-line); stroke-width: 0.8; }
+#pa-fan .start { stroke: var(--muted-line); stroke-dasharray: 3 3; }
+.pa-hist .bar { fill: #0B3D91; fill-opacity: 0.55; }
+.pa-hist .mark { stroke: var(--ink); stroke-width: 1; }
+.pa-hist .mark.mid { stroke-width: 1.8; }
+.pf-list label input[type=radio] { margin-right: 4px; }

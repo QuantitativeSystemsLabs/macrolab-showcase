@@ -1,7 +1,7 @@
 """Lab 3, L3-0: the futures importer and the DXY factor series (decisions 113(2)(c), 114(1)(a), 114(2)(h), 115;
 blueprint v1.1 §2.2-§2.3).
 
-Inputs: Anvith's TradingView exports in `sources/private/raw/futures/` (git-ignored, licensed data for personal use):
+Inputs: the user's TradingView exports in `sources/private/raw/futures/` (git-ignored, licensed data for personal use):
 `<ROOT>_adj.csv` (back-adjust on) and `<ROOT>_raw.csv` (back-adjust off), daily, settlement as close, full history,
 for the 12 roots; and `DXY.csv` (`TVC:DXY`, one file). Output: `data/futures/<ROOT>.json` and `data/futures/DXY.json`
 (git-ignored, built on each machine).
@@ -49,9 +49,9 @@ from .series import DATA_DIR, PROJECT_ROOT
 NY = ZoneInfo("America/New_York")
 RAW_DIR = PROJECT_ROOT / "sources" / "private" / "raw" / "futures"
 OUT_DIR = DATA_DIR / "futures"            # decision 176(2): follows MACROLAB_DATA_DIR like every other store
-# TradingView's export columns: to confirm on Anvith's first export (decision 115 C1/D1).
+# TradingView's export columns: to confirm on the first export (decision 115 C1/D1).
 COLUMNS = {"date": "time", "open": "open", "high": "high", "low": "low", "close": "close"}
-COLUMNS_CONFIRMED = "2026-11-25: time,open,high,low,close; ISO dates (YYYY-MM-DD); confirmed on Anvith's 25 exports"
+COLUMNS_CONFIRMED = "2026-11-25: time,open,high,low,close; ISO dates (YYYY-MM-DD); confirmed on the user's 25 exports"
 TOLERANCE = 1e-7                 # of the unadjusted price: a "constant" difference or ratio (method measurement)
 MAX_CHANGE_SHARE = 0.10          # a method is consistent when at most this share of days are change days
 # Approximate daily settlement times, New York (114(1)(d)); a bar of the export day is dropped when the export came
@@ -537,7 +537,7 @@ def to_json(imp: Imported) -> dict:
     return {"root": imp.root, "family_of": [k for k, v in fc.MICRO.items() if v == imp.root],
             "method": imp.method, "dates": [d.isoformat() for d in imp.dates], "raw": imp.raw, "adj": imp.adj,
             "returns": imp.returns, "rolls": imp.rolls, "report": imp.report(),
-            "source": "TradingView export by Anvith (back-adjust on and off, settlement as close); personal use",
+            "source": "TradingView export by the user (back-adjust on and off, settlement as close); personal use",
             "columns": COLUMNS_CONFIRMED}
 
 
@@ -585,10 +585,10 @@ def import_files(pairs: dict[str, tuple[Path, Path]], dxy: Path | None, out_dir:
 # ---------------------------------------------------------------------------
 # The inbox and the weekly routine (decision 125, Part B)
 # ---------------------------------------------------------------------------
-INBOX = RAW_DIR / "inbox"            # Anvith's weekly exports (git-ignored with sources/private/raw/)
+INBOX = RAW_DIR / "inbox"            # the user's weekly exports (git-ignored with sources/private/raw/)
 MERGED_DIR = RAW_DIR / "merged"      # processed files, by export day
 LAST_LOG = PROJECT_ROOT / "logs" / "futures_import_last.json"
-# The name rule (decision 131(11); Anvith, 27 Nov 2026). Confirmed, the pattern in use: `<ROOT>_adj.csv`,
+# The name rule (decision 131(11), 27 Nov 2026). Confirmed, the pattern in use: `<ROOT>_adj.csv`,
 # `<ROOT>_raw.csv` and `DXY.csv`, the side taken from the name (confirmed on the export of 27 Nov 2026, e.g.
 # `ES_adj.csv`). Fallback, untested on a real file: TradingView's default names, the ticker token of a continuous
 # contract ("ES1!", "6E1!", e.g. "CME_MINI_ES1!, 1D.csv") or "DXY" (TVC:DXY), the side then found from the data.

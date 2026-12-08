@@ -106,15 +106,20 @@ test("145(5): Raw | Standardised points and axis labels; the quadrant lines keep
 
 test("145(6): the top bar's groups in order, the regime controls and the factor set moved out", () => {
   const html = readFileSync(fileURLToPath(new URL("../../static/factors.html", import.meta.url)), "utf8");
+  // 209(4), (6) supersede the placement: the sample and link groups sit behind "More settings"; the account value for %
+  // figures moved into the Book group of the settings.
   const bar = html.slice(html.indexOf('id="fx-controls"'), html.indexOf("</section>", html.indexOf('id="fx-controls"')));
   const groups = [...bar.matchAll(/data-group="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(groups, ["sample", "book", "link"]);
+  assert.deepEqual(groups, ["sample", "link"]);
+  assert.ok(html.indexOf('id="fx-more"') < html.indexOf('id="fx-controls"'));
   const pos = (id) => bar.indexOf(`id="${id}"`);
-  // 152(5): the window and frequency moved into the sticky model bar; the CL switch and exclusions stay in Sample.
-  for (const id of ["fx-cl", "fx-excl"]) assert.ok(pos(id) > pos("fx-g-sample") && pos(id) < pos("fx-g-book"), id);
+  for (const id of ["fx-cl", "fx-excl"]) assert.ok(pos(id) > pos("fx-g-sample") && pos(id) < pos("fx-g-link"), id);
   assert.equal(pos("fx-window"), -1);
-  for (const id of ["fx-acct", "fx-acct-reset", "fx-acct-scope"]) assert.ok(pos(id) > pos("fx-g-book") && pos(id) < pos("fx-g-link"), id);
   for (const id of ["fx-copy", "fx-reset-all"]) assert.ok(pos(id) > pos("fx-g-link"), id);
+  const top = html.slice(html.indexOf('id="fx-modelbar"'), html.indexOf('id="fx-more"'));
+  for (const id of ["fx-acct", "fx-acct-reset", "fx-acct-scope", "fx-book-pick", "fx-mb-acct"]) {
+    assert.ok(top.indexOf(`id="${id}"`) > top.indexOf('data-group="book"') && top.indexOf(`id="${id}"`) < top.indexOf('data-group="model"'), id);
+  }
   for (const id of ["fx-lookback", "fx-rank", "fx-fs-boxes", "fx-fs-rows"]) assert.equal(pos(id), -1, `${id} left the top bar`);
   assert.ok(html.indexOf('id="fx-toc"') < html.indexOf('id="fx-controls"'));          // section links first
   const regime = html.slice(html.indexOf('id="regime"'));

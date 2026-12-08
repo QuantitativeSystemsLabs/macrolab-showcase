@@ -1,4 +1,4 @@
-"""Decision 106(1) (Anvith, 2026-11-25, "confirmed all"): a bid deadline MacroLab has not read is "not stored", not
+"""Decision 106(1) (2026-11-25): a bid deadline MacroLab has not read is "not stored", not
 "not published"; derived from the join result at read time, never a usual time as a fallback."""
 
 import pandas as pd

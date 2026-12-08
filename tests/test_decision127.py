@@ -74,8 +74,8 @@ def test_a1_every_section_is_a_closed_drawer_never_remembered(api):
     ids = re.findall(r'<section id="([a-z-]+)" class="fx-section">\s*<details class="fx-drawer" data-section="\1">', page)
     # 151(7)(a): Hypothetical book, Book exposure, Stress, then VaR, adjacent and in that order; 161(1): the CTA trend
     # card is its own drawer after Regime.
-    assert ids == ["book", "risk", "exposures", "rolling", "hypothetical", "book-exposure", "stress", "var", "geometry", "regime",
-                   "trend", "data"]
+    assert ids == ["book", "risk", "exposures", "rolling", "hypothetical", "book-exposure", "stress", "var",
+                   "episodes", "geometry", "regime", "trend", "data"]          # 198(6): Historical episodes after VaR
     assert not re.search(r"<details[^>]*\bopen\b", page)                       # closed on load
     for s in ids:
         assert f'id="fx-st-{s}"' in page                                       # a one-line status in each summary

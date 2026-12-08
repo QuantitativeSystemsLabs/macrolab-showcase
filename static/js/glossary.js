@@ -1,5 +1,5 @@
 // Decision 172(5): every abbreviation spelled out where it appears. One glossary (macrolab/glossary.json, served at
-// /api/glossary) read by every page: each term in the page's visible text becomes <abbr title="spelled out: definition">,
+// /api/glossary) read by every page: each term in the page's visible text becomes <abbr> carrying the hover card's text,
 // and a closed drawer at the end of the page, "Abbreviations used on this page", spells out each term found once.
 // Contract roots keep their codes (CL is WTI crude oil, ES the E-mini S&P 500). Not touched: <option>, form fields,
 // <code>, <script>, <style>, buttons, summaries, navigation bars, SVG text, KaTeX, and elements marked .no-gloss.
@@ -66,7 +66,11 @@ function pass(root) {
       if (p.text !== undefined) { frag.append(document.createTextNode(p.text)); continue; }
       const a = document.createElement("abbr");
       a.className = "gl";
-      a.title = titleOf(terms[p.term]);
+      // decision 193(1): the shared hover card replaces the title (static/js/hovercard.js); focusable for the keyboard
+      a.dataset.cardHead = p.term;
+      a.dataset.cardBody = titleOf(terms[p.term]);
+      if (terms[p.term].source && terms[p.term].source !== "—") a.dataset.cardSource = terms[p.term].source;
+      a.tabIndex = 0;
       a.textContent = p.term;
       frag.append(a);
       if (!seen.has(p.term)) { seen.add(p.term); added = true; }
@@ -113,6 +117,15 @@ export async function startGlossary() {
   } catch { return; }
   pass(document.body);
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+
+// Decision 211(3): every page shows its text without internal references (decision, register, Lab numbers).
+import { startScrub } from "./public_text.js";
+
+if (typeof document !== "undefined" && typeof window !== "undefined" && !window.__publicText) {
+  window.__publicText = true;
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startScrub);
+  else startScrub();
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined" && !window.__glossary) {

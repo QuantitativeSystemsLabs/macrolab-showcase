@@ -1,4 +1,4 @@
-"""Decision 153: the decision 152 answers (Claude Chat's audit; Anvith, 28 November 2026)."""
+"""Decision 153: the decision 152 answers (Claude Chat's audit, 28 November 2026)."""
 
 import pytest
 

@@ -37,7 +37,7 @@ const pinCache = new Map();   // pinKey(country, date) -> the stored curve (or n
 let pinRequests = 0;          // pin requests sent (read by the browser check)
 const PIN_FETCH_LIMIT = 4;    // at most 4 pin requests at once
 let hidden = new Set();       // country charts the reader hid
-const state = { policy: false, cpi: false, cpiMode: "as-known", real: false }; // overlays off by default; CPI defaults to as-known (confirmed by Anvith, 2026-11-20)
+const state = { policy: false, cpi: false, cpiMode: "as-known", real: false }; // overlays off by default; CPI defaults to as-known (the default since 2026-11-20)
 // Decision 90(5): the dates the overlays are drawn for ("page" and pinned dates); default the page date only.
 let ovDates = new Set(["page"]);
 // Decision 90(1): the page date goes into the address only once the reader chose one (a bare page follows the latest).
@@ -98,7 +98,7 @@ function renderPins() {
   $("cv-pins").innerHTML = byDate().map((p) => {
     const st = pinStyle(p.slot);
     const same = p.date === day;                    // decision 90(4): not drawn again; the main curve is that date
-    return `<span class="pin-chip${same ? " pin-same" : ""}" style="border-color:${st.color}"${same ? ' title="This pin is the page date: its curve is the main curve, so it is not drawn twice."' : ""}><span class="pin-key" style="border-top:3px solid ${st.color}"></span>Pinned ${escapeHtml(pinLabel(p.date, pinCurveDate(p.date)))}${same ? ' <span class="muted">= page date</span>' : ""}<button type="button" data-unpin="${escapeHtml(p.date)}" aria-label="Remove pin ${escapeHtml(p.date)}">×</button></span>`;
+    return `<span class="pin-chip${same ? " pin-same" : ""}" style="border-color:${st.color}"${same ? ' data-card-head="Pinned date" data-card-body="This pin is the page date: its curve is the main curve, so it is not drawn twice." tabindex="0"' : ""}><span class="pin-key" style="border-top:3px solid ${st.color}"></span>Pinned ${escapeHtml(pinLabel(p.date, pinCurveDate(p.date)))}${same ? ' <span class="muted">= page date</span>' : ""}<button type="button" data-unpin="${escapeHtml(p.date)}" aria-label="Remove pin ${escapeHtml(p.date)}">×</button></span>`;
   }).join("");
   const pagePinned = pins.some((p) => p.date === day);
   $("cv-pin").disabled = pins.length >= MAX_PINS || pagePinned;
@@ -126,7 +126,7 @@ export function legendHtml(model) {
     return `<svg class="lg-key" width="18" height="10" aria-hidden="true"><line x1="0" y1="5" x2="18" y2="5" style="${strokeCss(CURVE_STYLE[k], "var(--ink)")}"/></svg>`;
   };
   const key = `<span class="lg-style">${model.key.map((k) => `<span class="lg-item">${sw(k.kind)}${escapeHtml(k.text)}</span>`).join(" · ")}</span>`;
-  const dates = model.entries.map((e) => `<span class="cv-key lg-date"${e.title ? ` title="${escapeHtml(e.title)}"` : ""}><span class="key" style="border-top:3px solid ${e.color}"></span>${escapeHtml(e.label)}</span>`).join("");
+  const dates = model.entries.map((e) => `<span class="cv-key lg-date"${e.title ? ` data-card-head="${escapeHtml(e.label)}" data-card-body="${escapeHtml(e.title)}" tabindex="0"` : ""}><span class="key" style="border-top:3px solid ${e.color}"></span>${escapeHtml(e.label)}</span>`).join("");
   return `${key}<span class="lg-dates">${dates}</span>`;
 }
 
@@ -150,7 +150,7 @@ export function slopeLine(lab, code, curveDate) {
   const since = r.state ? ` (${r.state} since ${r.since}${r.since_series_start ? ", the series start" : ""})` : "";
   const on = r.date !== curveDate ? ` on ${r.date}` : "";
   const label = r.label ? ` · ${lab.w}-day: ${r.label}` : ` · ${lab.w}-day: no label (${r.reason || "too little history"})`;
-  return `<p class="cv-slope" data-slope="${code}" title="${escapeHtml(r.rule || "")}">2s10s ${lvl}${on}${since}${label}</p>`;
+  return `<p class="cv-slope" data-slope="${code}"${r.rule ? ` data-card-head="2s10s label" data-card-body="${escapeHtml(r.rule)}" tabindex="0"` : ""}>2s10s ${lvl}${on}${since}${label}</p>`;
 }
 
 /** L2-8 step 2 (decision 84(2)): one show/hide button per country chart. */
@@ -158,7 +158,7 @@ function renderShow() {
   const node = $("cv-show");
   if (!node) return;
   node.innerHTML = `<span class="caption">Charts:</span> ` + countries.filter((c) => c.available).map((c) =>
-    `<button type="button" data-show="${c.country}" aria-pressed="${!hidden.has(c.country)}" title="${hidden.has(c.country) ? "Show" : "Hide"} the ${escapeHtml(c.name)} chart">${escapeHtml(c.country.toUpperCase())}</button>`).join("");
+    `<button type="button" data-show="${c.country}" aria-pressed="${!hidden.has(c.country)}" data-card-head="${escapeHtml(c.name)}" data-card-body="${hidden.has(c.country) ? "Show" : "Hide"} the ${escapeHtml(c.name)} chart">${escapeHtml(c.country.toUpperCase())}</button>`).join("");
 }
 
 /** For the browser check and tests: pin requests sent so far. */

@@ -3,7 +3,7 @@ v1.1 §3 L3-1).
 
 - The book is the hypothetical book (rows typed on the page; `exposure.hypothetical`): AI Systems register 13.58 removed
   RiskVector's state file as a source, so Lab 3 runs on hypothetical and entered books only.
-- Returns come from Anvith's imported futures (`data/futures/<ROOT>.json`, futures_import) through `return_panel`.
+- Returns come from the user's imported futures (`data/futures/<ROOT>.json`, futures_import) through `return_panel`.
 - Exclusions apply before the panel is built:
   - the CL switch of 116(2), on by default;
   - the user's date ranges of 116(3).
@@ -52,10 +52,6 @@ FUTURES_DIR = fi.OUT_DIR
 BOOK_HYP = "Hypothetical book"
 NO_BOOK = "No book: tick 'Use a hypothetical book' above, or enter positions."     # register 13.58 (decouple brief)
 HYP_DENOM_LABEL = "% of hypothetical account value"
-VAR_IMPORTED = ("VaR and expected shortfall are computed for the futures families and DXY only; this book holds an "
-                "imported instrument ({keys})")
-RISK_IMPORTED = ("Book volatility is computed for the futures families and DXY only; this book holds an imported "
-                 "instrument ({keys})")
 
 
 def active_book(hyp_rows: int = 0) -> dict:
@@ -103,10 +99,25 @@ def load_series(key: str, base: Path | None = None) -> pd.Series | None:
     (null) stay NaN."""
     p = Path(base or FUTURES_DIR) / f"{key}.json"
     if not p.exists():
+        if base is None and key not in fc.ROOTS and key != "DXY":
+            from . import book_measures as bm                 # 198(2)(1): an Equity Lab stock or a daily import
+            return bm.returns(key)
         return None
-    j = json.loads(p.read_text(encoding="utf-8"))
-    vals = [np.nan if x is None else x for x in j["returns"]]
-    return pd.Series(vals, index=pd.to_datetime(j["dates"][1:]), name=key, dtype=float)
+    from .filememo import parsed
+
+    def build(path):
+        j = json.loads(path.read_text(encoding="utf-8"))
+        vals = [np.nan if x is None else x for x in j["returns"]]
+        return pd.Series(vals, index=pd.to_datetime(j["dates"][1:]), name=key, dtype=float)
+    return parsed(p, build)                               # decision 212: parsed once per change of the file
+
+
+def close_tz(key: str) -> str:
+    """A series' closing time zone: the futures table, else its record (198(2)(1))."""
+    if key in CLOSE_TZ:
+        return CLOSE_TZ[key]
+    from . import book_measures as bm
+    return bm.close_tz(key)
 
 
 def data_report(base: Path | None = None, today: dt.date | None = None) -> list[dict]:
@@ -257,7 +268,7 @@ def window_panel(keys: list[str], window=DEFAULT_WINDOW, freq: str = "daily", ex
     cal = sorted(set().union(*[set(s.index) for s in series.values()])) if series else []
     start, end = window_bounds(w, cal)
     panel = rp.build(series, frequency=freq, start=start, end=end, first_dates=first,
-                     close_tz={k: CLOSE_TZ.get(k, "") for k in series}, held=held)
+                     close_tz={k: close_tz(k) for k in series}, held=held)
     df = panel.returns
     if freq == "daily" and not w.is_range and len(df) > w.days:
         df = df.iloc[-w.days:]
@@ -377,13 +388,10 @@ def book_response(window: int = DEFAULT_WINDOW, freq: str = "daily", exclude_cl:
          "denominator_usd": denom, "denominator_label": HYP_DENOM_LABEL if denom else None,
          "gross_notional_usd": gross, "net_notional_usd": net,
          "gross_leverage": pct(gross), "net_leverage": pct(net), "label": h["label"]}
-    keys = sorted(k for k in fam if k in CLOSE_TZ)
-    imported = sorted(k for k in fam if k not in CLOSE_TZ)
+    keys = sorted(fam)                                      # 198(2)(1): every daily holding
     panel, echo = window_panel(keys, window, freq, exclude_cl, ranges, held=set(fam), base=base)
     risk, reason = None, None
-    if imported:
-        reason = RISK_IMPORTED.format(keys=", ".join(imported))
-    elif panel.n > 1 and not panel.book_blocked:
+    if panel.n > 1 and not panel.book_blocked:
         cols = list(panel.returns.columns)
         n = np.array([fam[k] for k in cols])
         sigma_usd, rc_usd = portfolio_risk(n, covariance(panel.returns))      # USD first (118(3))
@@ -411,12 +419,9 @@ def var_response(window: int = DEFAULT_WINDOW, freq: str = "daily", exclude_cl: 
         return {"var": None, "book": active_book(0), "reason": NO_BOOK}
     _, h, active = hb
     notionals = h["notionals_usd"]
-    imported = sorted(k for k in notionals if k not in CLOSE_TZ)
-    panel, echo = window_panel(sorted(k for k in notionals if k in CLOSE_TZ), window, freq, exclude_cl,
-                               ranges, held=set(notionals), base=base)
-    if imported or panel.n < 2 or panel.book_blocked:
-        why = (VAR_IMPORTED.format(keys=", ".join(imported)) if imported else
-               (panel.book_blocked or "too few observations"))
+    panel, echo = window_panel(sorted(notionals), window, freq, exclude_cl, ranges, held=set(notionals), base=base)
+    if panel.n < 2 or panel.book_blocked:
+        why = panel.book_blocked or "too few observations"
         return {"settings": echo, "var": None, "reason": why, "book": active}
     denom = float(hyp_account) if hyp_account else None
     t = var_table(panel.returns, notionals, freq, denom)

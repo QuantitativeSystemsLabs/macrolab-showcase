@@ -12,6 +12,7 @@ import pytest
 from macrolab import cli, macro_us as mu, policy as pol, update as up
 from macrolab.sources import bls as blsrc
 from macrolab.sources import nyfed
+import needs as nd                                  # decision 214(1): skip without what a test reads
 # Decision 124(2): how this file stays revision-proof against publishers' revisions.
 REVISION_WINDOW = 'US macro 6 years (78(2)); the fake BLS answers are built from the stored values themselves'
 
@@ -84,6 +85,7 @@ def run_updater(key, env, full_history=False, tmp=None):
     return ctx.outcome
 
 
+@nd.needs("data/policy/fed.csv")
 def test_fed_full_history_keeps_static_history_and_writes_the_meta(tmp_path):
     before, _, _ = pol.load("fed")
     env, calls = fed_env(tmp_path, [EFFR])
@@ -100,6 +102,7 @@ def test_fed_full_history_keeps_static_history_and_writes_the_meta(tmp_path):
     assert "not continued" in meta["effective_published_note"] and out.status in ("ok", "no newer date")
 
 
+@nd.needs("data/policy/fed.csv")
 def test_fed_normal_run_one_request_revision_and_refusal(tmp_path):
     env, calls = fed_env(tmp_path, [EFFR])
     run_updater("fed", env, full_history=True, tmp=tmp_path / "w1")
@@ -185,6 +188,7 @@ def macro_env(tmp_path, answers):
                   sleep=lambda s: None, now=lambda: NOW), posts
 
 
+@nd.needs("data/macro/us/")
 def test_bls_normal_run_merges_and_labels_the_bea_rows(tmp_path):
     env, posts = macro_env(tmp_path, None)
     env.post = lambda url, body, dest: (posts.append(json.loads(body)),
@@ -202,12 +206,14 @@ def test_bls_normal_run_merges_and_labels_the_bea_rows(tmp_path):
     assert pce["revised"]["label"] == "pending BEA (decision 76)"
 
 
+@nd.needs("data/macro/us/")
 def test_bls_failed_status_fails_the_source(tmp_path):
     env, _ = macro_env(tmp_path, json.dumps({"status": "REQUEST_NOT_PROCESSED", "message": ["threshold"]}))
     with pytest.raises(up.UpdateError, match="REQUEST_NOT_PROCESSED"):
         run_updater("us_macro", env, tmp=tmp_path / "w")
 
 
+@nd.needs("data/macro/us/")
 def test_bls_full_history_replaces_from_1947_and_keeps_cpiaucns_before(tmp_path):
     env, posts = macro_env(tmp_path, None)
 

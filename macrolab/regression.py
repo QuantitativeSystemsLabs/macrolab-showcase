@@ -105,6 +105,46 @@ def _display_scale(factor: fx.Factor) -> float:
     return 100.0 if factor.kind == "fred" else 1.0
 
 
+def _first_close(fid: str) -> str | None:
+    """The first date of a stored factor file (None when it is not stored on this machine)."""
+    path = fx.factor_path(fid)
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as fh:
+        next(fh, None)
+        row = next(fh, "")
+    return row.split(",", 1)[0].strip() or None
+
+
+def factor_cards() -> dict[str, Any]:
+    """Decision 193(3): the hover card of every factor and of every ETF ticker, from the factor catalog only (factors.py:
+    the name, the description and its "Built as" line; one source, no second text), keyed by factor id and by ticker.
+    A ticker's card names the spreads it is a leg of; both carry the stored file's first date where there is one."""
+    factors, tickers = {}, {}
+    for fid, f in fx.FACTORS.items():
+        factors[fid] = {"head": display_name(f), "short": short_name(fid), "body": f.description, "built": f.built,
+                        "first": _first_close(fid) if f.kind in ("price", "fred") and fid != fx.SYNTHETIC_MARKET.id
+                        else None}
+    legs = {**fx.ETF_LEGS, **fx.INDUSTRY_LEGS}
+    for fid, f in fx.FACTORS.items():
+        if f.kind != "price" or fid == fx.SYNTHETIC_MARKET.id:
+            continue
+        used = [g for g, pair in legs.items() if fid in pair]
+        built = f.built
+        if used:
+            spreads = [g for g in used if g in fx.ETF_LEGS]
+            inds = [g for g in used if g in fx.INDUSTRY_LEGS]
+            named = [f"{fx.FACTORS[g].name.split(' (')[0]} = {' − '.join(x.upper() for x in legs[g])}" for g in spreads]
+            if inds:
+                named.append(f"the {len(inds)} industry legs (<ETF> − SPY)" if len(inds) > 1
+                             else f"{fx.FACTORS[inds[0]].name.split(' (')[0]} = {' − '.join(x.upper() for x in legs[inds[0]])}")
+            built = ("Leg: " + "; ".join(named) + (", each" if len(named) > 1 else ",") + " the difference of daily total returns (Yahoo adjusted closes), "
+                     "no T-bill subtracted" + (f". On its own: {f.built}" if fid in MACRO_DEFAULT + MACRO_OPTIONAL else ""))
+        tickers[f.source_id] = {"head": f"{f.source_id}: {f.name}", "body": f.description, "built": built,
+                                "first": _first_close(fid)}
+    return {"factors": factors, "tickers": tickers}
+
+
 def factor_catalog() -> list[dict[str, Any]]:
     out = []
     for fid in MACRO_DEFAULT + MACRO_OPTIONAL:
@@ -755,8 +795,6 @@ def run(slug: str, view: str | None = None, window: str = "latest", model: str =
     warnings = []
     if view == "monthly" and n < SMALL_MONTHLY_N:
         warnings.append(f"Only {n} monthly observations (fewer than {SMALL_MONTHLY_N}): indicative only.")
-    if data["vehicle"] == "fixture":
-        warnings.append("Design fixture: these regressions use the Militia published table, not a fund record.")
     flagged = [c["name"] for c in coefficients if c["vif_flag"]]
     if flagged:
         warnings.append(f"VIF above {VIF_FLAG:g} (factors overlap strongly): {', '.join(flagged)}.")
@@ -880,7 +918,7 @@ def run(slug: str, view: str | None = None, window: str = "latest", model: str =
         "r2": float(ols.rsquared), "adj_r2": float(ols.rsquared_adj), "sst": sst, "ssr": ssr, "sse": sse,
         "scatter": scatter, "warnings": warnings, "methodology": methodology,
         "timing": timing, "added_variable": added_variable, "rolling": rolling, "diagnostics": diagnostics,
-        "fixture": data["vehicle"] == "fixture", "stability": stab, "influence": infl,
+        "stability": stab, "influence": infl,
         "trend_correlations": correlations, "aqr_correlations": aqr_correlations, "own_note": own_note,
         "ff_rf": ff_rf_note,
         "factor_set": factor_set_line(model, ids, view, extra)          # 186(3.6): every result names its factor set
@@ -967,7 +1005,7 @@ def _ct_families() -> list[str]:
 
 def _cta_book_note() -> str:
     """163, Part A: why 12 futures, once, in plain words."""
-    return (f"Built on the {len(_ct_families())} futures in our instrument book (Lab 3), not a broad CTA universe; "
+    return (f"Built on the {len(_ct_families())} futures in our instrument book (Portfolio Risk's), not a broad CTA universe; "
             "see AQR's TSMOM for the published 58-instrument factor.")
 
 

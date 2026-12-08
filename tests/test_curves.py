@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from macrolab import curves as cv
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 FIX = Path(__file__).parent / "fixtures" / "curves"
 
@@ -88,6 +89,7 @@ def test_save_and_load_round_trip(tmp_path):
     assert meta["tenor_first_valid"]["10Y"] == "2026-11-02"
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_stored_data_matches_the_excerpts():
     us, meta = cv.load_curve("us")
     # decision 111(2): a final observation (2019), not a recent one a publisher can revise
@@ -110,6 +112,7 @@ def test_tenor_labels():
 # API and page
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_countries(client):
     rows = {r["country"]: r for r in client.get("/api/curves/countries").json()}
     assert list(rows) == ["us", "de", "uk", "jp", "fr", "ea"]   # 101(9): Italy has no curve card; ea: item 16b
@@ -121,6 +124,7 @@ def test_countries(client):
     assert rows["ea"]["available"] is cv.curve_path("ea").exists()
 
 
+@nd.needs("data/curves/uk.csv", "data/curves/de.csv")
 def test_curve_on_a_date_and_the_nearest_earlier_rule(client):
     exact = client.get("/api/curves/uk?date=2026-11-19").json()
     assert exact["date"] == "2026-11-19" and exact["date_rule"] == "as requested"
@@ -136,12 +140,14 @@ def test_curve_on_a_date_and_the_nearest_earlier_rule(client):
     assert fixed["10Y"] == -0.38                                           # decision 111(2): a final observation (2019), not a recent one a publisher can revise
 
 
+@nd.needs("data/curves/jp.csv")
 def test_missing_tenors_are_left_out_not_zero(client):
     early = client.get("/api/curves/jp?date=1974-09-24").json()
     labels = [p["label"] for p in early["points"]]
     assert "9Y" in labels and "10Y" not in labels  # "-" in the file
 
 
+@nd.needs("data/curves/us.csv", "data/curves/us_fred_cmt.csv", "data/curves/uk.csv")
 def test_history(client):
     h = client.get("/api/curves/us/history?tenor=10").json()
     # Since B4 (20 Nov 2026) the US history starts with FRED's H.15 series; the par file still starts at the splice.
@@ -152,6 +158,7 @@ def test_history(client):
     assert client.get("/api/curves/uk/history?tenor=40Y").json()["dates"][0] == "2016-01-04"
 
 
+@nd.needs("data/curves/us.csv")
 def test_api_errors(client):
     assert client.get("/api/curves/it").status_code == 404   # decision 101(9)
     assert client.get("/api/curves/xx").status_code == 404

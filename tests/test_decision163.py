@@ -92,7 +92,8 @@ def test_tsmom_texts_name_the_instrument_book():
     line = f"{t['lead']} {t['series']['TSMOM']}."
     assert line == ("Cumulative return of a trend factor built on the 12 futures in our instrument book: long what rose "
                     "over 12 months, short what fell, equal risk per sector; before costs.")
-    assert ("each of the 12 futures in our instrument book (Lab 3's stored futures; AQR's published factor uses about 58 "
+    # 211(3): the served text names the page, not the Lab number
+    assert ("each of the 12 futures in our instrument book (Portfolio Risk's stored futures; AQR's published factor uses about 58 "
             "instruments) long if") in ct.how_to_read_chart()[0]
-    assert rg._cta_book_note() == ("Built on the 12 futures in our instrument book (Lab 3), not a broad CTA universe; see "
+    assert rg._cta_book_note() == ("Built on the 12 futures in our instrument book (Portfolio Risk's), not a broad CTA universe; see "
                                    "AQR's TSMOM for the published 58-instrument factor.")

@@ -26,9 +26,21 @@ import pandas as pd
 from . import factor_set as fs
 from . import risk
 
-STRESS_PRESETS = {"equity": -10.0, "real_yield": 50.0, "breakeven": -25.0, "slope": 25.0, "dollar": 3.0,
+MACRO_STRESS_PRESETS = {"equity": -10.0, "real_yield": 50.0, "breakeven": -25.0, "slope": 25.0, "dollar": 3.0,
                   "oil": -20.0, "gold": -5.0}
 MODE3_DEFAULTS = {"m": 1.5, "lam": 0.5, "rho": 0.8}
+
+
+def _presets() -> dict:
+    """The active risk model's stress presets (198(1)(7)); Macro's own under Macro."""
+    m = fs.active()
+    return MACRO_STRESS_PRESETS if m.is_macro else m.presets
+
+
+def __getattr__(name):
+    if name == "STRESS_PRESETS":
+        return _presets()
+    raise AttributeError(name)
 SCENARIO = "scenario, not a forecast"
 MODE1_EXACT_NOTE = ("an instrument that is a factor moves exactly with its own factor when that factor is shocked, "
                     "otherwise through its regression on the other factors (decision 133)")         # 121(1)(a), 133(1)
@@ -339,14 +351,14 @@ def parse_shocks(factor: str | None, shock: float | None, shocks: str | None) ->
             k = k.strip()
             _check_factor(k)
             try:
-                out[k] = float(v) if v.strip() else STRESS_PRESETS[k]
+                out[k] = float(v) if v.strip() else _presets()[k]
             except ValueError:
                 raise StressError(f"shock for {k!r} is not a number") from None
         return out
-    keys = [k.strip() for k in (factor or "equity").split(",") if k.strip()]
+    keys = [k.strip() for k in (factor or next(iter(_presets()))).split(",") if k.strip()]   # Macro: "equity"
     for k in keys:
         _check_factor(k)
-        out[k] = float(shock) if (shock is not None and len(keys) == 1) else STRESS_PRESETS[k]
+        out[k] = float(shock) if (shock is not None and len(keys) == 1) else _presets()[k]
     return out
 
 
@@ -526,7 +538,7 @@ def response(mode: int, factor: str = "equity", shock: float | None = None, m: f
     denom, label = denominator_for(h, account)
     head = {"mode": mode, "label": MODE_LABEL[mode], "scenario": SCENARIO, "holdings": {
         k: h[k] for k in ("source", "label", "rows", "notionals_usd", "prefill_usd", "prefill_label", "message", "book")},
-        "presets": STRESS_PRESETS, "mode3_defaults": MODE3_DEFAULTS,
+        "presets": _presets(), "mode3_defaults": MODE3_DEFAULTS,
         "account_entered": account, "model_label": fs.model_label(model), "factors_chosen": list(model),
         "rows": fs.rows_of(model)}                                       # 139 A1: every answer echoes the rows option
     n = h["notionals_usd"]
@@ -535,7 +547,7 @@ def response(mode: int, factor: str = "equity", shock: float | None = None, m: f
     if mode in (1, 2) and not chosen:
         return {**head, "result": None, "message": NO_SHOCK, "no_shock": True}       # 132(3): zero shocks allowed
     if mode in (1, 2):
-        eff = {k: ex.effective(k, window, freq, exclude_cl, ranges, base, inst_base, levels, model) for k in n}
+        eff, young = ex.effective_book(n, window, freq, exclude_cl, ranges, base, inst_base, levels, model)   # 202(3)
         betas = {k: e["betas"] for k, e in eff.items()}                  # 120(1); 136: on the chosen factors
         p = fs.panel(window, freq, exclude_cl, ranges, base=base, levels=levels, use=model)
         gone = {u["factor"]: u["reason"] for u in p.unavailable}
@@ -560,6 +572,8 @@ def response(mode: int, factor: str = "equity", shock: float | None = None, m: f
                            ex.mode2_note(row["series"]) if eff[row["series"]]["exact"] else "")   # 139(5)(c)
         res["n"] = p.n
         res["panel"] = "factor panel"
+        if young:
+            res["young"], res["young_label"] = young, ex.young_label(young)
         settings = p.echo()
     else:
         # 120(3): the instrument panel, the same rows as the Risk section (L3-1); imported instruments are not in it,

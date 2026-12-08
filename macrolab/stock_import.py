@@ -25,6 +25,7 @@ import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import local_settings as _local
 from . import series as sr
 
 NY = ZoneInfo("America/New_York")
@@ -70,7 +71,11 @@ def check_exchange(exchange: str | None) -> None:
 
 def read(text: str) -> list[dict]:
     """The bars, by name, each {date, open, high, low, close, volume}; Refused with the reason."""
-    rows = list(csv.reader(io.StringIO(text)))
+    text = text.replace("\r\n", "\n").replace("\r", "\n")              # decision 212: old Mac line ends
+    try:
+        rows = list(csv.reader(io.StringIO(text)))
+    except csv.Error:
+        raise Refused("the file could not be read as a table: a field is too long or a quote is not closed") from None
     if not rows:
         raise Refused("the file is empty")
     head = [h.strip() for h in rows[0]]
@@ -196,10 +201,10 @@ def import_file(path: Path, ticker: str, name: str | None = None, basis: str = "
 
 
 # ---------------------------------------------------------------------------
-# Decision 186(5): the Drive inbox (kept by Anvith), read by the local refresh source `tradingview`
+# Decision 186(5): the inbox folder (set per machine, decision 196), read by the local refresh source `tradingview`
 # ---------------------------------------------------------------------------
 
-INBOX = Path(r"G:\My Drive\Current Work Projects\MacroLab\TradingView_Exports")
+INBOX = _local.tradingview_inbox()              # local_settings: tradingview_inbox (decision 196)
 MISSING_INBOX = "no TradingView inbox on this machine ({path}); nothing imported"
 
 

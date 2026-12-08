@@ -55,6 +55,7 @@ PULL_PENDING = "not in the library on this machine (pull pending)"
 NOT_STORED = "not stored on this machine"
 NOT_STORED_YAHOO = "not stored on this machine (fetched at the next refresh)"
 NOT_STORED_FILE = "not stored on this machine (waits for the inbox)"
+IMPORTED = "imported on the Import data page"             # decision 197(3): an imported daily stock
 
 
 # Yahoo's exchange codes, named as TradingView and import-stock name the US listings (decision 187(4))
@@ -546,6 +547,13 @@ def rows(lib: dict | None = None, folder: Path | None = None, today: dt.date | N
                     "industry": None, "tags": [], "source": "yahoo" if s["provenance"] == "yahoo_equity" else "tradingview",
                     "basis": None, "first": rets[0]["date"], "last": rets[-1]["date"], "rows": len(rets) + 1,
                     "stale": None, "beta": None, "status": PULL_PENDING})
+    from . import imports                                # decision 197(3): the Import data page's daily stocks
+    for u in imports.records():
+        if u["type"] != "stock" or u["frequency"] != "daily" or norm_ticker(u["id"]) in lib["stocks"]:
+            continue
+        out.append({"ticker": norm_ticker(u["id"]), "slug": u["slug"], "name": u["name"], "exchange": None,
+                    "industry": None, "tags": [], "source": "imported", "basis": u["basis"], "first": u["dates"][0],
+                    "last": u["dates"][-1], "rows": len(u["dates"]), "stale": None, "beta": None, "status": IMPORTED})
     if changed and os.environ.get("MACROLAB_DEMO") != "1":    # decision 194(1.3): the demo writes nothing
         f.mkdir(parents=True, exist_ok=True)
         cache_p.write_text(json.dumps(cache, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -626,12 +634,19 @@ def analysis(ticker: str, view: str = "daily", window: str = "full", model: str 
     lib = lib if lib is not None else load_library()
     e = lib["stocks"].get(t) or {}
     slug = slug_for(t)
+    bars_folder = None
     if not (store_dir() / f"{slug}.json").exists():
-        raise EquityError(f"{t}: {NOT_STORED}")
+        from . import imports                             # decision 197(3): an imported daily stock
+        slug = imports.stock_slug(t)
+        if slug is None:
+            raise EquityError(f"{t}: {NOT_STORED}")
+        bars_folder = imports.series_dir()
     res = rg.run(slug, view=view, window=window, model=model, factors=factors, dimson=dimson, av=av, start=start,
                  end=end, roll=roll, industry=e.get("industry"), off=off)
-    res["liquidity"] = liquidity(slug, e.get("source"), e.get("basis"))
+    res["liquidity"] = liquidity(slug, e.get("source"), e.get("basis"), bars_folder)
     res["library"] = {k: e.get(k) for k in ("ticker", "exchange", "name", "source", "basis", "industry", "tags")}
+    if bars_folder is not None and not e:
+        res["library"].update({"ticker": t, "source": "imported", "name": res.get("name")})
     return res
 
 

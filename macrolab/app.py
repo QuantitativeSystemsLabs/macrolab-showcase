@@ -32,6 +32,66 @@ STATIC_DIR = sr.PROJECT_ROOT / "static"
 DEMO = _demo.is_demo()          # decision 194(1): `serve --demo` (MACROLAB_DEMO=1, set before import)
 
 app = FastAPI(title="MacroLab", docs_url=None, redoc_url=None)
+
+
+# Decision 211(3): every error message the API sends is in words with no internal reference (decision, register or Lab
+# numbers); macrolab/public_text.py holds the one rule.
+from fastapi.exceptions import RequestValidationError as _RVE      # noqa: E402
+from fastapi.responses import JSONResponse as _JSONResponse          # noqa: E402
+from starlette.exceptions import HTTPException as _StarletteHTTP     # noqa: E402
+
+
+@app.exception_handler(_StarletteHTTP)
+async def _public_http_error(request, exc):
+    from .public_text import public_text
+    detail = exc.detail
+    if isinstance(detail, str):
+        detail = public_text(detail)
+    return _JSONResponse({"detail": detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+
+
+@app.exception_handler(_RVE)
+async def _public_validation_error(request, exc):
+    """A missing or ill-typed parameter, in words (FastAPI's default answers 422 with its own structure; kept, each
+    message read as a sentence)."""
+    errs = []
+    for e in exc.errors():
+        where = ".".join(str(x) for x in e.get("loc", ()) if x not in ("query", "body", "path"))
+        errs.append(f"{where or 'the request'}: {e.get('msg', 'not valid')}")
+    return _JSONResponse({"detail": "; ".join(errs) or "the request is not valid"}, status_code=422)
+
+
+@app.exception_handler(FileNotFoundError)
+async def _missing_file(request, exc):
+    """Decision 212: a file a route needs that is not stored on this machine answers 404 in words, never 500."""
+    return _JSONResponse({"detail": "A file this answer needs is not stored on this machine."}, status_code=404)
+
+
+def _risk_free_missing_handler():
+    from . import factors as _fx
+
+    @app.exception_handler(_fx.RiskFreeMissing)
+    async def _rf_missing(request, exc):
+        """Decision 212: dates before (or beyond) the stored T-bill answer 400 in words, never 500."""
+        from .public_text import public_text
+        return _JSONResponse({"detail": public_text(str(exc))}, status_code=400)
+
+
+_risk_free_missing_handler()
+
+
+def _curve_missing_handler():
+    from . import curves as _cv
+
+    @app.exception_handler(_cv.CurveError)
+    async def _curve_missing(request, exc):
+        """Decision 212: a curve a route needs and cannot read answers 404 in words, never 500."""
+        from .public_text import public_text
+        return _JSONResponse({"detail": public_text(str(exc)) or "That curve is not stored on this machine."},
+                             status_code=404)
+
+
+_curve_missing_handler()
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Decision 194(1.3), (1.4): in demo every route that writes answers 403, and the research pages outside the demo's menu
@@ -39,9 +99,33 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 DEMO_WRITE_ROUTES = (("POST", "/api/update"), ("POST", "/api/calendar/refresh-actuals"),
                      ("POST", "/api/calendar/watch-currencies"), ("POST", "/api/equities/tickers"),
                      ("POST", "/api/equities/tickers/confirm"), ("POST", "/api/equities/upload"),
-                     ("POST", "/api/equities/upload/confirm"), ("POST", "/api/equities/edit"))
-DEMO_HIDDEN_PREFIXES = ("/research/h001", "/research/feasibility", "/api/research/feasibility", "/lab4", "/api/lab4")
+                     ("POST", "/api/equities/upload/confirm"), ("POST", "/api/equities/edit"),
+                     # decision 197: every route of the import page that reads a file or writes
+                     ("POST", "/api/import/preview"), ("POST", "/api/import/confirm"), ("POST", "/api/import/delete"),
+                     ("POST", "/api/import/holdings"), ("POST", "/api/import/holdings/confirm"),
+                     ("POST", "/api/import/holdings/delete"),
+                     # decision 210: saved lists and the bulk imports
+                     ("POST", "/api/lists/save"), ("POST", "/api/lists/delete"),
+                     ("POST", "/api/import/bulk/preview"), ("POST", "/api/import/bulk/confirm"),
+                     ("POST", "/api/import/futures/preview"), ("POST", "/api/import/futures/confirm"),
+                     ("POST", "/api/import/futures/stage"), ("POST", "/api/import/futures/clear"))
+DEMO_HIDDEN_PREFIXES = ("/research/h001", "/research/feasibility", "/api/research/feasibility", "/lab4", "/api/lab4",
+                        "/import",
+                        "/research/portfolio", "/api/portfolio",      # decision 203: full version only
+                        "/research/paths", "/api/paths")              # decision 205: full version only
 DEMO_READ_ONLY = {"detail": "Demo mode: read-only"}
+# Decision 211(1): the personal research pages (the null tests and the feasibility calculator, which loads a file of the
+# owner's other project by path) are served only when the local settings hold "personal_pages": true; off, they leave
+# the Research menu and the Research shelf, and their routes answer 404.
+PERSONAL_PREFIXES = ("/research/h001", "/research/feasibility", "/api/research/feasibility", "/lab4", "/api/lab4")
+
+
+def personal_on() -> bool:
+    """True when the local settings turn the personal pages on and their code is present (the public copy holds no
+    macrolab/lab4/: there they stay off whatever the setting says)."""
+    from pathlib import Path as _P
+    from . import local_settings
+    return local_settings.personal_pages() and (_P(__file__).parent / "lab4").is_dir()
 
 
 def demo_blocked(method: str, path: str) -> int | None:
@@ -55,10 +139,31 @@ def demo_blocked(method: str, path: str) -> int | None:
     return None
 
 
+def personal_blocked(path: str) -> bool:
+    """211(1): True for a personal research page or route when personal_pages is off."""
+    return (not personal_on()) and any(path == x or path.startswith(x + "/") for x in PERSONAL_PREFIXES)
+
+
+# Decision 212: a server started with MACROLAB_OFFLINE=1 (the torture suite's servers) never reaches the internet: the
+# routes that refresh sources, read Forex Factory's page or fetch from Yahoo answer 403 in words.
+OFFLINE_ROUTES = (("POST", "/api/update"), ("POST", "/api/calendar/refresh-actuals"),
+                  ("POST", "/api/equities/tickers"), ("POST", "/api/equities/tickers/confirm"))
+OFFLINE_TEXT = {"detail": "This server runs offline: refreshing sources and fetching from the web are switched off."}
+
+
+def offline_blocked(method: str, path: str) -> bool:
+    import os as _os
+    return _os.environ.get("MACROLAB_OFFLINE") == "1" and (method.upper(), path.rstrip("/") or "/") in OFFLINE_ROUTES
+
+
 @app.middleware("http")
 async def demo_guard(request, call_next):
     from fastapi.responses import JSONResponse
+    if offline_blocked(request.method, request.url.path):
+        return JSONResponse(OFFLINE_TEXT, status_code=403)
     code = demo_blocked(request.method, request.url.path)
+    if code is None and personal_blocked(request.url.path):
+        code = 404
     if code == 403:
         return JSONResponse(DEMO_READ_ONLY, status_code=403)
     if code == 404:
@@ -88,9 +193,14 @@ from fastapi.responses import HTMLResponse as _HTMLResponse
 
 NAV_PAGES = [("home", "/", "Home"), ("curves", "/curves", "Rates"), ("calendar", "/calendar", "Release Monitor"),
              ("factors", "/factors", "Portfolio Risk"),
+             ("import", "/import", "Import data"),          # decision 197: full version only (not in the demo)
              # brief h001-a15 item 6.1 (build spec 10.12.8; register 13.45): the Research menu at the bar's far right
              ("h001", "/research/h001", "H-001 null tests"), ("fund", "/fund", "Manager Attribution")]
-RESEARCH = ("h001", "fund", "research")         # the pages on which the Research menu is marked active
+RESEARCH = ("h001", "fund", "research", "portfolio", "paths")   # the pages on which the Research menu is marked active
+# Decision 203: "Portfolio Construction" in the Research menu, marked `data-page` (Lab 4's page test pins the menu's
+# `data-nav` items to H-001 and Manager Attribution; Lab 4's files are not changed here).
+PORTFOLIO_LINK = ("portfolio", "/research/portfolio", "Portfolio Construction")
+PATHS_LINK = ("paths", "/research/paths", "Path Simulator")       # decision 205: the same way
 HEADER_MARK = "<!-- macrolab:header -->"
 STARTED_UTC = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -133,11 +243,21 @@ def header_html(current: str) -> str:
     html = (STATIC_DIR / "partials" / "header.html").read_text(encoding="utf-8")
     if DEMO:
         html = _demo_header(html, current)
+        html = html.replace('\n      <span class="ml-import">{{import}}</span>', "")   # decision 197: not in the demo
     for key, href, label in NAV_PAGES:
         link = (f'<a class="lab active" href="{href}" aria-current="page" data-nav="{key}">{label}</a>' if key == current
                 else f'<a class="lab" href="{href}" data-nav="{key}">{label}</a>')
         html = html.replace("{{" + key + "}}", link)
+    for key, href, label in (PORTFOLIO_LINK, PATHS_LINK):
+        html = html.replace("{{" + key + "}}", f'<a class="lab active" href="{href}" aria-current="page" '
+                            f'data-page="{key}">{label}</a>' if current == key else
+                            f'<a class="lab" href="{href}" data-page="{key}">{label}</a>')
     html = html.replace("{{research_class}}", "lab active" if current in RESEARCH else "lab")
+    if not DEMO and not personal_on():                              # 211(1): the null tests leave the menu
+        import re as _re
+        html = _re.sub(r'\s*<li><a class="lab[^"]*" href="/research/h001"[^>]*>[^<]*</a></li>', "", html, count=1)
+        html = html.replace('aria-label="Research menu: H-001 null tests and Manager Attribution"',
+                            'aria-label="Research menu: Manager Attribution, Portfolio Construction and Path Simulator"')
     return html
 
 
@@ -201,15 +321,20 @@ def factors_page() -> _HTMLResponse:
     return page("factors.html", "factors")
 
 
-RESEARCH_ITEMS = (("/research/h001", "Null tests: H-001, sweep and reclaim against random entries",
-                   "the pre-registered test of the sweep-and-reclaim method against random entries (Lab 4)"),
-                  ("/fund", "Manager Attribution", "tear sheets and factor regressions for funds and benchmarks (Lab 1)"),
+# Decision 211(3): served text names pages by their titles, never by Lab, decision or register numbers.
+RESEARCH_ITEMS = (("/research/h001", "Null tests: sweep and reclaim against random entries",
+                   "a pre-registered test of a trading method against random entries"),
+                  ("/fund", "Manager Attribution", "tear sheets and factor regressions for funds and benchmarks"),
+                  ("/research/portfolio", "Portfolio Construction",
+                   "portfolios of any series, with a holdout, a trial counter and the deflated Sharpe ratio"),
+                  ("/research/paths", "Path Simulator",
+                   "thousands of simulated account paths from any series, saved portfolio or stated distribution"),
                   # decision 186(1): on the shelf beside them (the Research menu itself keeps H-001 and the Fund Lab)
                   ("/research/feasibility", "Feasibility calculator",
                    "can a planned test detect the effect with the data that exists? Computed by the research kit's module"),
                   # decision 191(1.1): Lab 6 on the shelf (the header menu's pinned list is unchanged)
                   ("/research/equities", "Equity Lab",
-                   "single US stocks: a library, their factor exposures and risk with Manager Attribution's engine (Lab 6)"))
+                   "single US stocks: a library, their factor exposures and risk with Manager Attribution's engine"))
 
 
 @app.get("/research", include_in_schema=False)
@@ -218,6 +343,8 @@ def research_index() -> _HTMLResponse:
     import html as _html
     resp = page("research.html", "research")
     shown = [x for x in RESEARCH_ITEMS if not DEMO or x[0] in ("/fund", "/research/equities")]   # 194(1.4)
+    if not personal_on():                                                                       # 211(1)
+        shown = [x for x in shown if not any(x[0].startswith(p) for p in PERSONAL_PREFIXES)]
     items = "".join(f'<li><a href="{h}">{_html.escape(t)}</a>: {_html.escape(d)}</li>' for h, t, d in shown)
     return _HTMLResponse(resp.body.decode("utf-8").replace("<!-- research:items -->", items, 1))
 
@@ -344,7 +471,8 @@ def fund_page() -> _HTMLResponse:
 
 @app.get("/api/returns/series")
 def list_series() -> list[dict]:
-    return ts.series_list()
+    from . import usable                                     # decision 197: the user's imports, group "imported"
+    return ts.series_list() + usable.manager_rows()
 
 
 @app.get("/api/returns/synthetic")
@@ -382,6 +510,12 @@ def get_tearsheet(slug: str, view: str | None = None, window: str = "latest",
 @app.get("/api/returns/factors")
 def list_factors() -> list[dict]:
     return rg.factor_catalog()
+
+
+@app.get("/api/returns/factor-cards")
+def list_factor_cards() -> dict:
+    """193(3): every factor's and ETF ticker's hover card, from the factor catalog (static/js/hovercard.js)."""
+    return rg.factor_cards()
 
 
 @app.get("/api/returns/model-factors")
@@ -761,7 +895,7 @@ def macro_us_panel(date: str | None = None) -> dict:
     rows = _mi.mark_measure("us", _mi.mark_cpi_overlay(rows, day))   # decisions 89(2), 95(2)
     return {"country": "us", "name": "United States", "date": day.isoformat(), "rows": rows,
             "methodology": MACRO_METHOD, "credit": _macro.credit(),       # decision 94(4): built from the stored metas
-            "cpi_overlay_default": "as-known (confirmed by Anvith, 2026-11-20)"}
+            "cpi_overlay_default": "as-known (the default since 2026-11-20, decision 35)"}
 
 
 from . import macro_intl as _mintl
@@ -797,7 +931,7 @@ def macro_intl_panel(country: str, date: str | None = None) -> dict:
         credit = _ons.CREDIT + ("; Source: OECD (values before the first stored ONS release)" if oecd_used else "")
         return {"country": country, "name": _mintl.COUNTRIES[country][0], "date": day.isoformat(), "rows": rows,
                 "methodology": method, "credit": credit,
-                "cpi_overlay_default": "as-known (confirmed by Anvith, 2026-11-20)"}
+                "cpi_overlay_default": "as-known (the default since 2026-11-20, decision 35)"}
     from . import macro_ea as _ea
 
     if country in _ea.AREAS and _ea.stored():     # L2-5c-3: Eurostat revised values, OECD as-known (decision 56)
@@ -810,7 +944,7 @@ def macro_intl_panel(country: str, date: str | None = None) -> dict:
         method.update(EA_METHOD)
         out = {"country": country, "name": _mintl.COUNTRIES[country][0], "date": day.isoformat(), "rows": rows,
                "methodology": method, "credit": "; ".join(credits),
-               "cpi_overlay_default": "as-known (confirmed by Anvith, 2026-11-20)"}
+               "cpi_overlay_default": "as-known (the default since 2026-11-20, decision 35)"}
         if country in ("de", "fr"):
             out["note"] = _ea.PRESS_NOTE
         return out
@@ -818,7 +952,7 @@ def macro_intl_panel(country: str, date: str | None = None) -> dict:
             "rows": _mintl.mark_measure(country, _mintl.mark_cpi_overlay(_mintl.panel(country, day), day)),
             "methodology": method,
             "credit": _mintl.CREDIT,
-            "cpi_overlay_default": "as-known (confirmed by Anvith, 2026-11-20)"}
+            "cpi_overlay_default": "as-known (the default since 2026-11-20, decision 35)"}
 
 
 EA_METHOD = {
@@ -978,6 +1112,9 @@ def curves_breakevens(request: _Request, country: str, tenors: str | None = None
         return _cr.breakevens(country, want, _day_or_400(start, "from"), _day_or_400(end, "to"))
     except cv.CurveError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    except KeyError as exc:                                        # decision 212: a tenor the stored curve lacks
+        raise HTTPException(status_code=404, detail=f"The {exc.args[0] if exc.args else 'chosen'} maturity is not "
+                                                    "stored for this curve on this machine.") from None
 
 
 @app.get("/api/curves/real/{country}")
@@ -1395,14 +1532,25 @@ def _risk_args(window: int, freq: str, cl: bool, excl: list[str] | None,
 def factors_book(request: _Request, window: int = _risk.DEFAULT_WINDOW, freq: str = "daily", cl: bool = True,
                  excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
-                 hyp: list[str] | None = _Query(None), hacct: float | None = None) -> dict:
-    """The Book and Risk sections on the hypothetical book (`hyp`, `hacct`); none without rows (register 13.58)."""
+                 hyp: list[str] | None = _Query(None), hacct: float | None = None, frac: bool = False,
+                 blume: bool = False, part: float = 20.0, model: str | None = None) -> dict:
+    """The Book and Risk sections on the hypothetical book (`hyp`, `hacct`); none without rows (register 13.58).
+    198(3): the book's measures (`blume` the Blume-adjusted beta, `part` the participation rate in %); `frac` allows
+    fractional shares."""
     _local_only(request)
-    try:
-        out = _risk.book_response(**_risk_args(window, freq, cl, excl, date_from, date_to), hyp_items=hyp,
-                                  hyp_account=hacct)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    from . import book_measures as _bm
+    with _risk_model(model, _held(hyp), frac) as rmod:
+        a = _risk_args(window, freq, cl, excl, date_from, date_to)
+        try:
+            out = _risk.book_response(**a, hyp_items=hyp, hyp_account=hacct)
+            if out.get("book"):
+                fam = out["book"]["family_notionals_usd"]
+                out["measures"] = _bm.measures(fam, hacct, blume, part / 100)
+                out["asynchrony"] = _episodes.asynchrony(fam, a["freq"])                  # 198(4)(3)
+                out["model_based"] = _model_based(out, fam, a, hacct)                     # 198(4)(2)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        out["risk_model"] = {"key": rmod.key, "name": rmod.name}
     out["data"] = _risk.data_report()
     out["export_status"] = _risk.fi.export_status(base=_risk.FUTURES_DIR)          # 142(2)
     return out
@@ -1419,14 +1567,58 @@ def factors_export_status(request: _Request) -> dict:
 def factors_var(request: _Request, window: int = _risk.DEFAULT_WINDOW, freq: str = "daily", cl: bool = True,
                 excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
-                hyp: list[str] | None = _Query(None), hacct: float | None = None) -> dict:
+                hyp: list[str] | None = _Query(None), hacct: float | None = None, frac: bool = False,
+                model: str | None = None) -> dict:
     """151(7)(e): `hyp` (and `hacct`) run VaR and ES on the hypothetical book, as Stress and Book exposure do."""
     _local_only(request)
+    with _risk_model(model, _held(hyp), frac):
+        a = _risk_args(window, freq, cl, excl, date_from, date_to)
+        try:
+            out = _risk.var_response(**a, hyp_items=hyp, hyp_account=hacct)
+            fam = out.get("notionals_usd") or (_exposure.holdings(hyp, hacct)["notionals_usd"] if hyp else {})
+            if fam:
+                out["asynchrony"] = _episodes.asynchrony(fam, a["freq"])
+                out["model_based"] = _model_based(out, fam, a, hacct)
+            return out
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+from . import episodes as _episodes
+
+
+def _model_based(out: dict, fam: dict, a: dict, hacct: float | None) -> dict | None:
+    """198(4)(2): when the window rule blocks the book's historical figures for a short-history holding, the
+    model-based figures from the active risk model's variance split; None otherwise."""
+    s = out.get("settings") or {}
+    if not s.get("book_blocked"):
+        return None
+    short = [x for x in (s.get("excluded_series") or []) if x["key"] in fam]
     try:
-        return _risk.var_response(**_risk_args(window, freq, cl, excl, date_from, date_to), hyp_items=hyp,
-                                  hyp_account=hacct)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+        return _episodes.model_based(fam, a["window"], a["freq"], a["exclude_cl"], a["ranges"], None, short, hacct)
+    except (_episodes.EpisodeError, _exposure.ExposureError, ValueError) as exc:
+        return {"label": None, "message": str(exc)}
+
+
+@app.get("/api/factors/episodes")
+def factors_episodes(request: _Request, hyp: list[str] | None = _Query(None), hacct: float | None = None,
+                     window: int = _risk.DEFAULT_WINDOW, cl: bool = True, excl: list[str] | None = _Query(None),
+                     date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
+                     efrom: str | None = None, eto: str | None = None, fs: str | None = None,
+                     rows: str | None = None, model: str | None = None, frac: bool = False) -> dict:
+    """198(5): today's book held through past episodes: factor replay (the book's exposure column on the chosen model
+    applied to the factors' daily moves) and direct replay (the holdings' own returns where every one covers the
+    episode). `efrom`, `eto`: a custom episode."""
+    _local_only(request)
+    a = _risk_args(window, "daily", cl, excl, date_from, date_to)
+    with _risk_model(model, _held(hyp), frac, fs=fs):
+        try:
+            h = _exposure.holdings(hyp, hacct)
+            custom = (efrom, eto) if efrom and eto else None
+            return _episodes.replay(h["notionals_usd"], a["window"], a["exclude_cl"], a["ranges"],
+                                    use=_factor_use(fs, rows), custom=custom)
+        except (_episodes.EpisodeError, _exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 @app.get("/api/factors/regime")
@@ -1465,52 +1657,132 @@ def _factor_use(fs: str | None, rows: str | None = None):
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
-@app.get("/api/factors/series")
-def factors_series(request: _Request) -> dict:
-    """119(5): the instrument picker: the 12 families, DXY and the instruments imported with import-instrument."""
+from . import risk_models as _rm
+import contextlib as _contextlib
+
+
+def _held(hyp: list[str] | None, *series: str | None) -> list[str]:
+    """198(1): the instruments of a request (the hypothetical rows' series and any named series), for the default model
+    and the Market + sector model's legs."""
+    out = []
+    try:
+        rows = _exposure.parse_rows(hyp)
+    except _exposure.ExposureError:
+        rows = []
+    from . import book_measures as _bm
+    for r in rows:
+        try:
+            out.append(_exposure.fc.contract(r["code"])["family"])
+        except Exception:
+            out.append(_bm.resolve(r["code"]) or r["code"])
+    out += [_bm.resolve(s) or s for s in series if s]
+    return list(dict.fromkeys(out))
+
+
+@_contextlib.contextmanager
+def _risk_model(model: str | None, held: list[str], frac: bool = False, fs: str | None = None):
+    """198(1): run a route under its risk model (`model`, default Macro without a stock, Carhart 4 with one); 198(2)(2):
+    `frac` allows fractional shares."""
+    from . import book_measures as _bm
+    key = model or _rm.default_for(held)
+    legs = [x for x in (fs or "").split(",") if x.startswith("ind_")]       # the factor set's industry legs
+    try:
+        m = _rm.get(key, held, legs)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    token = _bm.FRACTIONAL.set(bool(frac))
+    try:
+        with _exposure.fs.using(m):
+            yield m
+    finally:
+        _bm.FRACTIONAL.reset(token)
+
+
+@app.get("/api/factors/named-book")
+def factors_named_book(request: _Request, book: str) -> dict:
+    """198(2)(4): a saved book opened by identifier; its rows matched again now (never from the keys stored at save
+    time), the rows that no longer match listed with links to import them."""
     _local_only(request)
-    return {"series": _exposure.series_list(), "factors": list(_exposure.fs.FACTORS),
-            "factor_method": _exposure.fs.methodology(),
-            "contracts": {k: {**{x: v[x] for x in ("family", "multiplier", "unit", "status", "source")},
-                              "size": "micro" if k != v["family"] else "full"}           # 128 B1: read from the table
-                          for k, v in _exposure.fc.CONTRACTS.items()}}
+    from . import imports as _im
+    p = _im.books_dir() / f"{(book or '').strip().lower()}.json"
+    if not _im.ID_RE.match((book or "").strip().lower()) or not p.exists():
+        raise HTTPException(status_code=404, detail=f"No saved book named {book!r}.")
+    import json as _json
+    b = _json.loads(p.read_text(encoding="utf-8"))
+    rows = [{**r, **_im._match(r["identifier"])} for r in b["rows"]]
+    for r in rows:
+        r["matched"] = r["key"] is not None
+    fresh = {**b, "rows": rows}
+    ok, wait = _im.risk_rows(fresh)
+    return {"id": b["id"], "name": b["name"], "saved_utc": b["saved_utc"], "hyp": ok, "rows": len(rows),
+            "waiting": [{"identifier": i, "import": "/import", "equity_lab": "/research/equities"} for i in wait],
+            "books": [{"id": x["id"], "name": x["name"]} for x in _im.books()]}
+
+
+@app.get("/api/factors/books")
+def factors_books(request: _Request) -> dict:
+    """198(2)(4): the book picker's list."""
+    _local_only(request)
+    from . import imports as _im
+    return {"books": [{"id": x["id"], "name": x["name"], "rows": x["rows"]} for x in _im.books()]}
+
+
+@app.get("/api/factors/series")
+def factors_series(request: _Request, model: str | None = None, hyp: list[str] | None = _Query(None)) -> dict:
+    """119(5): the instrument picker: the 12 families, DXY and the instruments imported with import-instrument.
+    198(1): the active risk model's factors and method, and every model with its availability."""
+    _local_only(request)
+    held = _held(hyp)
+    with _risk_model(model, held) as m:
+        return {"series": _exposure.series_list(), "factors": list(_exposure.fs.FACTORS),
+                "factor_method": _exposure.fs.methodology(),
+                "model": {"key": m.key, "name": m.name, "missing": m.missing, "est_end": m.est_end,
+                          "notes": list(m.notes or []), "presets": dict(_stress.STRESS_PRESETS)},
+                "models": _rm.listing(held), "default_model": _rm.default_for(held), "out_of_scope": _rm.OUT_OF_SCOPE,
+                "contracts": {k: {**{x: v[x] for x in ("family", "multiplier", "unit", "status", "source")},
+                                  "size": "micro" if k != v["family"] else "full"}       # 128 B1: read from the table
+                              for k, v in _exposure.fc.CONTRACTS.items()}}
 
 
 @app.get("/api/factors/exposure")
 def factors_exposure(request: _Request, series: str = "ES", window: int = _risk.DEFAULT_WINDOW, freq: str = "daily",
                      cl: bool = True, excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
-                     fs: str | None = None, av: str | None = None, rows: str | None = None) -> dict:
+                     fs: str | None = None, av: str | None = None, rows: str | None = None,
+                     model: str | None = None) -> dict:
     """119(4): one instrument on the factor set (Lab 1's engine, Newey-West, VIF), with its notes. 136: `fs` the chosen
     factors; `av` the added-variable regressor (default: the largest |t|); the sums of squares and the chart points."""
     _local_only(request)
     a = _risk_args(window, freq, cl, excl, date_from, date_to)
-    use = _factor_use(fs, rows)
-    try:
-        return _exposure.public(_exposure.regress(series, a["window"], a["freq"], a["exclude_cl"], a["ranges"],
-                                                  use=use, av=av))
-    except (_exposure.ExposureError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with _risk_model(model, _held(None, series), fs=fs):
+        use = _factor_use(fs, rows)
+        try:
+            return _exposure.public(_exposure.regress(series, a["window"], a["freq"], a["exclude_cl"], a["ranges"],
+                                                      use=use, av=av))
+        except (_exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 # Decision 183 (brief l3-rolling): rolling factor betas for one instrument or the hypothetical book. Local only.
 @app.get("/api/factors/rolling-betas")
 def factors_rolling_betas(request: _Request, series: str | None = None, hyp: list[str] | None = _Query(None),
                           freq: str = "daily", window: int = 126, cl: bool = True, excl: list[str] | None = _Query(None),
-                          fs: str | None = None, use: str | None = None, rows: str | None = None) -> dict:
+                          fs: str | None = None, use: str | None = None, rows: str | None = None,
+                          model: str | None = None, frac: bool = False) -> dict:
     """Each window's fit is the Regression model (exposures) section's on that window; `fs` (or `use`) the factor set,
     `rows` its rows option; `hyp` rows for the hypothetical book (its Book exposure column at each window end)."""
     _local_only(request)
     from . import rolling_betas as _rb
     a = _risk_args(_risk.DEFAULT_WINDOW, freq, cl, excl, None, None)
-    chosen = _factor_use(fs or use, rows)
-    try:
-        if hyp:
-            h = _exposure.holdings(hyp, None)
-            return _rb.book(h["notionals_usd"], a["freq"], window, chosen, a["exclude_cl"], a["ranges"])
-        return _rb.instrument(series or "NQ", a["freq"], window, chosen, a["exclude_cl"], a["ranges"])
-    except (_rb.RollingError, _exposure.ExposureError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with _risk_model(model, _held(hyp, None if hyp else (series or "NQ")), frac, fs=fs or use):
+        chosen = _factor_use(fs or use, rows)
+        try:
+            if hyp:
+                h = _exposure.holdings(hyp, None)
+                return _rb.book(h["notionals_usd"], a["freq"], window, chosen, a["exclude_cl"], a["ranges"])
+            return _rb.instrument(series or "NQ", a["freq"], window, chosen, a["exclude_cl"], a["ranges"])
+        except (_rb.RollingError, _exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 @app.get("/api/factors/book-exposure")
@@ -1518,7 +1790,8 @@ def factors_book_exposure(request: _Request, window: int = _risk.DEFAULT_WINDOW,
                           excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"), hyp: list[str] | None = _Query(None),
                           hacct: float | None = None, acct: float | None = None,
-                          fs: str | None = None, rows: str | None = None) -> dict:
+                          fs: str | None = None, rows: str | None = None, model: str | None = None,
+                          frac: bool = False) -> dict:
     """119(6): b_k = Σ n_i β_ik (USD per unit) and the variance split, for the hypothetical book. 135(4): `acct`, the
     page-level "Account value for % figures", replaces the hypothetical account value for the factor-exposure bars (as
     for the Stress results); Book, Risk and VaR keep the hypothetical account value."""
@@ -1526,13 +1799,14 @@ def factors_book_exposure(request: _Request, window: int = _risk.DEFAULT_WINDOW,
     a = _risk_args(window, freq, cl, excl, date_from, date_to)
     if acct is not None and acct <= 0:
         raise HTTPException(status_code=400, detail="the account value must be positive")
-    try:
-        h = _exposure.holdings(hyp, hacct)
-        denom, label = _stress.denominator_for(h, acct)
-        out = _exposure.book_exposure(h["notionals_usd"], a["window"], a["freq"], a["exclude_cl"], a["ranges"],
-                                      denominator=denom, denominator_label=label, use=_factor_use(fs, rows))
-    except (_exposure.ExposureError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with _risk_model(model, _held(hyp), frac, fs=fs):
+        try:
+            h = _exposure.holdings(hyp, hacct)
+            denom, label = _stress.denominator_for(h, acct)
+            out = _exposure.book_exposure(h["notionals_usd"], a["window"], a["freq"], a["exclude_cl"], a["ranges"],
+                                          denominator=denom, denominator_label=label, use=_factor_use(fs, rows))
+        except (_exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
     msg = h["message"] if not h["notionals_usd"] else ""
     # 145(4): the account value used, with its source, and the gross exposure per factor family
     source = "entered" if acct else ("hypothetical" if h["source"] == "hypothetical" else None)
@@ -1542,22 +1816,25 @@ def factors_book_exposure(request: _Request, window: int = _risk.DEFAULT_WINDOW,
 
 
 @app.get("/api/factors/stress")
-def factors_stress(request: _Request, mode: int = 1, factor: str = "equity", shock: float | None = None,
+def factors_stress(request: _Request, mode: int = 1, factor: str | None = None, shock: float | None = None,
                    shocks: str | None = None,
                    m: float = 1.5, lam: float = 0.5, rho: float = 0.8, hyp: list[str] | None = _Query(None),
                    hacct: float | None = None, acct: float | None = None, window: int = _risk.DEFAULT_WINDOW,
                    freq: str = "daily", cl: bool = True, excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
-                   fs: str | None = None, rows: str | None = None) -> dict:
+                   fs: str | None = None, rows: str | None = None, model: str | None = None,
+                   frac: bool = False) -> dict:
     """119(7), (9): the three stress modes on the hypothetical book, in USD and in % of a stated account value;
     labelled scenario, not a forecast."""
     _local_only(request)
     a = _risk_args(window, freq, cl, excl, date_from, date_to)
-    try:
-        return _stress.response(mode, factor, shock, m, lam, rho, hyp, hacct, acct, a["window"], a["freq"],
-                                a["exclude_cl"], a["ranges"], shocks=shocks, use=_factor_use(fs, rows))
-    except (_stress.StressError, _exposure.ExposureError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with _risk_model(model, _held(hyp), frac, fs=fs):
+        factor = factor or next(iter(_stress.STRESS_PRESETS))
+        try:
+            return _stress.response(mode, factor, shock, m, lam, rho, hyp, hacct, acct, a["window"], a["freq"],
+                                    a["exclude_cl"], a["ranges"], shocks=shocks, use=_factor_use(fs, rows))
+        except (_stress.StressError, _exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 from . import geometry as _geometry
@@ -1575,18 +1852,37 @@ def factors_cta_trend(request: _Request) -> dict:
 @app.get("/api/factors/tsmom")
 def factors_tsmom(request: _Request, window: int = _risk.DEFAULT_WINDOW, freq: str = "daily", cl: bool = True,
                   excl: list[str] | None = _Query(None),
-                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to")) -> dict:
+                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"),
+                  k: str | None = None, vol: str | None = None, com: str | None = None, warmup: str | None = None,
+                  weighting: str | None = None, families: str | None = None) -> dict:
     """154(4), 154(5): the 12-futures TSMOM factor and its sectors over the page's window and frequency, with the
-    window's statistics. The factor is built on the default sample (`cl` and `excl` are echoed, not applied)."""
+    window's statistics. The factor is built on the default sample (`cl` and `excl` are echoed, not applied).
+    207(1): k, vol (%), com, warmup, weighting and families rebuild it on the fly (nothing written); with every one at
+    its default the stored factor is served."""
     _local_only(request)
     a = _risk_args(window, freq, cl, excl, date_from, date_to)
-    data = _cta.read()
-    if data is None:
+    try:
+        c = _cta.construction({"k": k, "vol": vol, "com": com, "warmup": warmup, "weighting": weighting,
+                               "families": families})
+    except _cta.TrendSettingsError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    stored = _cta.read()
+    if stored is None:
         return {"available": False, "message": "No TSMOM factor stored yet: run import-futures --rebuild-tsmom",
                 "parameters": _cta.params()}
+    diff = _cta.changed(c)
+    data = {**_cta.build_with(c), "meta": stored["meta"]} if diff else stored
     w = _risk.as_window(a["window"])
     out = _cta.windowed(data, w.days or _risk.DEFAULT_WINDOW, a["freq"], w.start, w.end)
-    return {"available": True, **out, "parameters": _cta.params(), "meta": data["meta"],
+    first = _dt.date.fromisoformat(out["dates"][0]) if out["dates"] else None
+    last = _dt.date.fromisoformat(out["dates"][-1]) if out["dates"] else None
+    construction = {"settings": {**c, "vol_pct": c["vol"] * 100}, "defaults": _cta.CONSTRUCTION_DEFAULTS,
+                    "limits": _cta.CONSTRUCTION_LIMITS, "labels": _cta.CONSTRUCTION_LABELS,
+                    "weightings": _cta.WEIGHTINGS, "families_all": _cta.FAMILIES, "sectors_all": _cta.SECTORS,
+                    "changed": diff, "rebuilt": bool(diff), "sectors_empty": data.get("sectors_empty", []),
+                    "paper_note": _cta.PAPER_NOTE,
+                    "aqr": _cta.aqr_correlation(data, first, last) if first and last else None}
+    return {"available": True, **out, "construction": construction, "parameters": _cta.params(), "meta": data["meta"],
             "start": data.get("start"), "start_rule": data.get("start_rule"), "headline": _cta.HEADLINE_NOTE,
             "series_labels": _cta.SERIES_LABELS, "stat_labels": _cta.STAT_LABELS,
             "api_names": {"TSMOM": "tsmom (headline)", "TSMOM_IE": "tsmom_instrument_equal (variant)"},
@@ -1598,24 +1894,29 @@ def factors_tsmom(request: _Request, window: int = _risk.DEFAULT_WINDOW, freq: s
 
 
 @app.get("/api/factors/geometry")
-def factors_geometry(request: _Request, view: str = "compass", f1: str = "equity", f2: str = "real_yield",
+def factors_geometry(request: _Request, view: str = "compass", f1: str | None = None, f2: str | None = None,
                      series: str = "ZN", a: str = "ES", b: str = "ZN", c: str = "CL",
                      hyp: list[str] | None = _Query(None), hacct: float | None = None, acct: float | None = None,
                      window: int = _risk.DEFAULT_WINDOW, freq: str = "daily", cl: bool = True,
                      excl: list[str] | None = _Query(None),
                  date_from: str | None = _Query(None, alias="from"), date_to: str | None = _Query(None, alias="to"), scale: str = "cov",
-                      inst: str | None = None, fs: str | None = None, rows: str | None = None) -> dict:
+                      inst: str | None = None, fs: str | None = None, rows: str | None = None,
+                      model: str | None = None, frac: bool = False) -> dict:
     """121(4): the geometry views' data (compass, plane, bowl, ellipsoid); the page draws them. `scale` (122(4)(c)):
     the ellipsoid on the covariance (default) or the correlation matrix."""
     _local_only(request)
     q = _risk_args(window, freq, cl, excl, date_from, date_to)
-    try:
-        return _geometry.response(view, f1, f2, series, a, b, c, hyp, hacct, acct, q["window"], q["freq"],
-                                  q["exclude_cl"], q["ranges"], scale=scale,
-                                  instruments=None if inst is None else [x for x in inst.split(",") if x],
-                                  use=_factor_use(fs, rows))
-    except (_geometry.GeometryError, _exposure.ExposureError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with _risk_model(model, _held(hyp, series), frac, fs=fs) as rmod:
+        keys = list(rmod.keys)
+        f1 = f1 or ("equity" if rmod.is_macro else keys[0])
+        f2 = f2 or ("real_yield" if rmod.is_macro else (keys[1] if len(keys) > 1 else "none"))
+        try:
+            return _geometry.response(view, f1, f2, series, a, b, c, hyp, hacct, acct, q["window"], q["freq"],
+                                      q["exclude_cl"], q["ranges"], scale=scale,
+                                      instruments=None if inst is None else [x for x in inst.split(",") if x],
+                                      use=_factor_use(fs, rows))
+        except (_geometry.GeometryError, _exposure.ExposureError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 # ---------------------------------------------------------------------------
@@ -1625,7 +1926,7 @@ def factors_geometry(request: _Request, view: str = "compass", f1: str = "equity
 from . import equities as _eq
 
 _EQ_PENDING: dict[str, dict] = {}        # previews held for the confirming POST (this server's memory only)
-_EQ_PENDING_MAX = 50
+_EQ_PENDING_MAX = 1100          # 210(4): a holdings file's unknown tickers fetched as a lot
 
 
 def _eq_hold(key: str, value: dict) -> None:
@@ -1764,4 +2065,458 @@ def equities_analysis(request: _Request, ticker: str, view: str = "daily", windo
         return JSONResponse(status_code=400, content={"detail": str(exc), "columns": exc.columns, "rank": exc.rank,
                                                       "k": exc.k})
     except (_eq.EquityError, rg.RegressionError, ts.TearsheetError, sr.SeriesError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+# ---------------------------------------------------------------------------
+# Decision 197: the import page (/import) and its routes
+# ---------------------------------------------------------------------------
+
+from . import imports as _im
+
+_IM_PENDING: dict[str, dict] = {}        # files previewed, held for the confirming POST (this server's memory only)
+
+
+def _im_hold(key: str, value: dict) -> None:
+    """Hold a previewed file for its confirm: up to 1,100 files and 400 MB in this server's memory (a bulk import of
+    1,000 series, decision 210(4)), the oldest dropped first."""
+    _IM_PENDING[key] = value
+    while len(_IM_PENDING) > 1100 or sum(len(v.get("data", b"")) for v in _IM_PENDING.values()) > 400 * 1024 * 1024:
+        _IM_PENDING.pop(next(iter(_IM_PENDING)))
+
+
+async def _im_body(request: _Request) -> bytes:
+    """The dropped file as the raw body (text/csv), Host exactly 127.0.0.1:<port>, refused past 20 MB."""
+    _local_only(request)
+    ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    if ctype != "text/csv":
+        raise HTTPException(status_code=415, detail="send the file as Content-Type: text/csv")
+    _eq_write_guard(request)
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > _im.MAX_BYTES:
+            raise HTTPException(status_code=413, detail="The file is larger than 20 MB. Split it or keep fewer "
+                                                        "columns.")
+    return bytes(data)
+
+
+def _im_settings(raw: str | None) -> dict:
+    import json as _json
+    if not raw:
+        return {}
+    try:
+        s = _json.loads(raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="settings must be JSON") from None
+    if not isinstance(s, dict):
+        raise HTTPException(status_code=400, detail="settings must be a JSON object")
+    return s
+
+
+@app.get("/import", include_in_schema=False)
+def import_page() -> _HTMLResponse:
+    """197: one page to import a series (prices or returns) or a holdings file."""
+    return page("import.html", "import")
+
+
+@app.get("/api/import/list")
+def import_list(request: _Request) -> dict:
+    """197(7): every import (type, frequency, range, rows, where it is used), the saved books, and the one list of
+    usable series (Part 3)."""
+    _local_only(request)
+    from . import usable
+    return {"series": [_im.summary(r) for r in _im.records()], "books": _im.books(), "usable": usable.series(),
+            "labs": usable.LABS}
+
+
+# ---------------------------------------------------------------------------
+# Decision 210(1): the catalog every picker reads, and saved lists
+# ---------------------------------------------------------------------------
+
+def _cat_call(fn, *a, **kw):
+    from . import catalog as _cat
+    try:
+        return fn(*a, **kw)
+    except _cat.CatalogError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@app.get("/api/catalog")
+def catalog_all(request: _Request) -> dict:
+    """210(1): every selectable series (ticker, name, type, sector, frequency, dates, the pages that use it), the
+    one-click groups, saved books' holdings, saved lists and the scale limits."""
+    _local_only(request)
+    from . import catalog as _cat
+    from . import limits as _lim
+    its = _cat.items()
+    return {"items": its, "groups": [{"type": t, "label": l} for t, l in _cat.GROUPS],
+            "sectors": sorted({x["sector"] for x in its if x["sector"]}), "books": _cat.books(),
+            "lists": _cat.lists(), "limits": _lim.all_limits()}
+
+
+@app.get("/api/lists")
+def lists_all(request: _Request) -> dict:
+    _local_only(request)
+    from . import catalog as _cat
+    return {"lists": _cat.lists()}
+
+
+@app.get("/api/lists/{ident}")
+def lists_one(ident: str, request: _Request) -> dict:
+    _local_only(request)
+    from . import catalog as _cat
+    return _cat_call(_cat.get_list, ident)
+
+
+@app.post("/api/lists/save")
+def lists_save(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """210(1): name the current selection and keep it for any page (data/lists/, git-ignored)."""
+    _eq_write_guard(request)
+    from . import catalog as _cat
+    return _cat_call(_cat.save_list, body.get("name"), body.get("keys"), body.get("id"), bool(body.get("replace")))
+
+
+@app.post("/api/lists/delete")
+def lists_delete(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    _eq_write_guard(request)
+    from . import catalog as _cat
+    return _cat_call(_cat.delete_list, body.get("id"))
+
+
+@app.get("/api/import/templates")
+def import_templates() -> dict:
+    """197(6): the three templates (invented example data) and how to prepare each file."""
+    return {"templates": [{"key": k, "file": t["file"], "title": t["title"], "how": t["how"]}
+                          for k, t in _im.TEMPLATES.items()]}
+
+
+@app.get("/api/import/template/{key}")
+def import_template(key: str):
+    from fastapi.responses import Response
+    t = _im.TEMPLATES.get(key)
+    if t is None:
+        raise HTTPException(status_code=404, detail="no such template")
+    return Response(t["text"], media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{t["file"]}"'})
+
+
+@app.post("/api/import/preview")
+async def import_preview(request: _Request, name: str = "file.csv", settings: str | None = None) -> dict:
+    """197(1)-(2): the file read with each guess shown as a setting; nothing is written."""
+    data = await _im_body(request)
+    try:
+        p = _im.preview(data, name, _im_settings(settings))
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    _im_hold(f"series:{p['sha256']}", {"data": data, "name": p["file"]})
+    p["row"] = _im.bulk_row(p)                                    # 210(4): the bulk summary table's row
+    return p
+
+
+@app.post("/api/import/confirm")
+def import_confirm(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """197(3): the previewed file written to the import store (Replace only with `replace`)."""
+    _eq_write_guard(request)
+    held = _IM_PENDING.get(f"series:{body.get('sha256')}")
+    if held is None:
+        raise HTTPException(status_code=400, detail="Preview the file first (drop it on the page again).")
+    try:
+        out = _im.confirm(held["data"], held["name"], body.get("settings") or {}, bool(body.get("replace")))
+    except (_im.ImportError_, sr.SeriesError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return out
+
+
+@app.post("/api/import/bulk/preview")
+async def import_bulk_preview(request: _Request, name: str = "file.csv", settings: str | None = None) -> dict:
+    """210(4): one long file (date, ticker and close or return): each ticker its own series, each previewed by the
+    single import's rules, in one summary table. Nothing is written. (Several files: the page previews each with
+    /api/import/preview and confirms the lot here.)"""
+    data = await _im_body(request)
+    try:
+        out, held = _im.bulk_preview_long(data, name, _im_settings(settings))
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    for r in out["rows"]:
+        if r.get("sha256"):
+            _im_hold(f"series:{r['sha256']}", {"data": held[r["sha256"]], "name": f"{r['ticker']}.csv"})
+    return out
+
+
+@app.post("/api/import/bulk/confirm")
+def import_bulk_confirm(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """210(4): one confirm for the lot: each ticked row (its sha256 and settings) written as the single confirm writes
+    it; a row that cannot be written is listed with its reason and the others are still written."""
+    _eq_write_guard(request)
+    from . import limits as _lim
+    items = body.get("items")
+    if not isinstance(items, list) or not items:
+        raise HTTPException(status_code=400, detail="Tick at least one row to import.")
+    if len(items) > _lim.get("bulk_series"):
+        raise HTTPException(status_code=400, detail=_lim.message("bulk_series", len(items)))
+    done, failed = [], []
+    for it in items:
+        if not isinstance(it, dict):
+            failed.append({"sha256": None, "reason": "each row is an object with its sha256 and settings"})
+            continue
+        held = _IM_PENDING.get(f"series:{it.get('sha256')}")
+        if held is None:
+            failed.append({"sha256": it.get("sha256"), "reason": "Preview the file first (drop it on the page again)."})
+            continue
+        try:
+            done.append(_im.confirm(held["data"], held["name"], it.get("settings") or {}, bool(it.get("replace"))))
+        except (_im.ImportError_, sr.SeriesError) as exc:
+            failed.append({"sha256": it.get("sha256"), "name": (it.get("settings") or {}).get("name"), "reason": str(exc)})
+    return {"imported": len(done), "failed": failed, "series": done}
+
+
+# 210(4) and 209(2): the weekly futures export on the Import data page. The TradingView files are staged in
+# sources/private/raw/futures/staging/ (git-ignored with sources/private/raw/), checked by the inbox routine without
+# writing, then imported by it (decision 125): full or incremental by each file, the TSMOM factor rebuilt after.
+
+def _fut_stage_dir():
+    """sources/private/raw/futures/staging/, or MACROLAB_FUTURES_STAGING when set (a test's own folder); the processed
+    files go to its sibling merged/ (the weekly routine's own folder when unset)."""
+    import os as _os
+    from pathlib import Path as _P
+    from . import futures_import as fi
+    env = _os.environ.get("MACROLAB_FUTURES_STAGING")
+    return _P(env) if env else fi.RAW_DIR / "staging"
+
+
+@app.post("/api/import/futures/stage")
+async def import_futures_stage(request: _Request, name: str = "", modified: float | None = None) -> dict:
+    """One TradingView futures file (ES_adj.csv, ES_raw.csv, DXY.csv, or TradingView's own names) staged for the
+    weekly import; `modified` is the file's own time (ms since 1970, from the browser), which decides whether a bar
+    exported before its settlement is dropped (decision 115)."""
+    from pathlib import Path as _P
+    import os as _os
+    from . import futures_import as fi
+    data = await _im_body(request)
+    base = _P(name).name
+    if not base or base != name or fi.classify_name(base) is None:
+        raise HTTPException(status_code=400, detail=f"{name or 'This file'}: not a futures export name (ES_adj.csv, "
+                                                    "ES_raw.csv, DXY.csv or TradingView's own name with the ticker)")
+    d = _fut_stage_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / base
+    p.write_bytes(data)
+    if modified:
+        _os.utime(p, (modified / 1000.0, modified / 1000.0))
+    return {"staged": base, "files": sorted(x.name for x in d.iterdir() if x.is_file())}
+
+
+@app.post("/api/import/futures/clear")
+def import_futures_clear(request: _Request) -> dict:
+    _eq_write_guard(request)
+    d = _fut_stage_dir()
+    n = 0
+    for x in (d.iterdir() if d.is_dir() else []):
+        if x.is_file():
+            x.unlink()
+            n += 1
+    return {"cleared": n}
+
+
+@app.post("/api/import/futures/preview")
+def import_futures_preview(request: _Request) -> dict:
+    """The staged files checked by the weekly routine without writing: each root's mode, new last date, rows added,
+    new rolls, or the refusal in words."""
+    _eq_write_guard(request)
+    from . import futures_import as fi
+    d = _fut_stage_dir()
+    if not d.is_dir() or not any(x.is_file() for x in d.iterdir()):
+        raise HTTPException(status_code=400, detail="No futures files staged: drop the week's TradingView exports first.")
+    try:
+        s = fi.import_inbox(inbox=d, write=False, log_path=None)
+    except (fi.ImportError_, ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=f"{exc}; nothing written") from None
+    return {"summary": s, "lines": fi.summary_lines(s)}
+
+
+@app.post("/api/import/futures/confirm")
+def import_futures_confirm(request: _Request) -> dict:
+    """The staged files imported by the weekly routine (decision 125), then the TSMOM factor rebuilt (154(4))."""
+    _eq_write_guard(request)
+    from . import cta_trend as _ct
+    from . import futures_import as fi
+    d = _fut_stage_dir()
+    if not d.is_dir() or not any(x.is_file() for x in d.iterdir()):
+        raise HTTPException(status_code=400, detail="No futures files staged: drop the week's TradingView exports first.")
+    try:
+        s = fi.import_inbox(inbox=d, write=True, merged_dir=d.parent / "merged")
+    except (fi.ImportError_, ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=f"{exc}; nothing written") from None
+    t = _ct.write() if any(r["status"] == "ok" for r in s["roots"].values()) else None
+    return {"summary": s, "lines": fi.summary_lines(s), "tsmom": t}
+
+
+@app.post("/api/import/delete")
+def import_delete(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    _eq_write_guard(request)
+    try:
+        return _im.delete(body.get("id") or "")
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@app.post("/api/import/holdings")
+async def import_holdings(request: _Request, name: str = "holdings.csv") -> dict:
+    """197(5): a holdings file read and matched to stored or imported series; nothing is written."""
+    data = await _im_body(request)
+    try:
+        h = _im.parse_holdings(data)
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    import hashlib as _h
+    sha = _h.sha256(data).hexdigest()
+    _im_hold(f"book:{sha}", {"data": data, "name": name})
+    from pathlib import Path as _P
+    stem = _P(name).stem
+    return {**h, "sha256": sha, "file": _P(name).name, "suggested_name": stem, "suggested_id": _im.suggest_id(stem),
+            "exists": (_im.books_dir() / f"{_im.suggest_id(stem)}.json").exists()}
+
+
+@app.post("/api/import/holdings/confirm")
+def import_holdings_confirm(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    _eq_write_guard(request)
+    held = _IM_PENDING.get(f"book:{body.get('sha256')}")
+    if held is None:
+        raise HTTPException(status_code=400, detail="Preview the holdings file first (drop it on the page again).")
+    try:
+        return _im.save_book(held["data"], held["name"], body.get("name") or "", body.get("id") or None,
+                             bool(body.get("replace")))
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@app.post("/api/import/holdings/delete")
+def import_holdings_delete(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    _eq_write_guard(request)
+    try:
+        return _im.delete_book(body.get("id") or "")
+    except _im.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+# ---------------------------------------------------------------------------
+# Decision 203: the Portfolio Construction Lab (/research/portfolio). Full version only (404 in the demo). Every route
+# that records a trial, a reveal or a saved portfolio is a write: the Host guard, exactly 127.0.0.1:<port>.
+# ---------------------------------------------------------------------------
+
+from . import portfolio as _pf
+
+
+@app.get("/research/portfolio", include_in_schema=False)
+def portfolio_page() -> _HTMLResponse:
+    return page("portfolio.html", "portfolio")
+
+
+@app.get("/api/portfolio/inputs")
+def portfolio_inputs(request: _Request) -> dict:
+    """203(1)(1): every series a portfolio can hold, with the rules' choices and defaults."""
+    _local_only(request)
+    from . import limits as _lim
+    return {"inputs": _pf.inputs(), "rules": _pf.RULES, "rebalances": _pf.REBALANCES,
+            "max_inputs": _lim.get("portfolio_inputs"),                 # 210(2): a setting with a default
+            "defaults": {"rule": "equal", "rebalance": "monthly", "cost_bp": _pf.DEFAULT_COST_BP,
+                         "gross": _pf.DEFAULT_GROSS, "lookback_rows": _pf.DEFAULT_LOOKBACK_ROWS,
+                         "study": _pf.DEFAULT_STUDY, "tsmom": _pf.TSMOM_DEFAULTS, "tsmom_vol": _pf.TSMOM_VOL * 100,
+                         "tsmom_meanings": _pf.TSMOM_MEANINGS},
+            "convention": _pf.CONVENTION}
+
+
+def _pf_call(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except (_pf.PortfolioError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except (TypeError, AttributeError, KeyError):                     # decision 212: a body of the wrong shape
+        raise HTTPException(status_code=400, detail="The portfolio settings are not in the expected form: "
+                                                    "send them as the page does.") from None
+
+
+@app.post("/api/portfolio/evaluate")
+def portfolio_evaluate(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """203(3): the in-sample results of a configuration, recorded as a trial of the study (once per configuration);
+    the holdout's results are withheld."""
+    _eq_write_guard(request)
+    return _pf_call(_pf.evaluate, body.get("config") or {}, body.get("study"), body.get("study_name"))
+
+
+@app.post("/api/portfolio/reveal")
+def portfolio_reveal(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """203(3)(2): the holdout's results, after the user's confirmation; each reveal logged."""
+    _eq_write_guard(request)
+    if body.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Confirm the reveal: each look at the holdout is logged.")
+    return _pf_call(_pf.reveal, body.get("config") or {}, body.get("study"), body.get("study_name"))
+
+
+@app.get("/api/portfolio/studies")
+def portfolio_studies(request: _Request) -> dict:
+    _local_only(request)
+    return {"studies": _pf.studies(), "trials_all_studies": _pf.total_trials()}
+
+
+@app.get("/api/portfolio/study")
+def portfolio_study(request: _Request, id: str) -> dict:
+    """203(4)(4): the study's trials (settings, in-sample Sharpe ratio, when) and its reveal log."""
+    _local_only(request)
+    s = _pf_call(_pf.load_study, id)
+    return {"id": s["id"], "name": s["name"], "trials": s["trials"], "reveals": s["reveals"],
+            "trials_all_studies": _pf.total_trials()}
+
+
+@app.get("/api/portfolio/saved")
+def portfolio_saved(request: _Request) -> dict:
+    _local_only(request)
+    return {"saved": _pf.saved()}
+
+
+@app.post("/api/portfolio/save")
+def portfolio_save(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    """203(5): the configuration and its full-range return series as a series every Lab can use; adds no trial."""
+    _eq_write_guard(request)
+    return _pf_call(_pf.save_portfolio, body.get("config") or {}, body.get("name") or "", body.get("id"),
+                    body.get("study"), body.get("study_name"), bool(body.get("replace")))
+
+
+@app.post("/api/portfolio/delete")
+def portfolio_delete(request: _Request, body: dict = Body(default_factory=dict)) -> dict:
+    _eq_write_guard(request)
+    return _pf_call(_pf.delete_saved, body.get("id") or "")
+
+
+# Decision 205: Lab 5, the path simulator (/research/paths). Full version only (404 in the demo). Nothing is written:
+# a simulation is recomputed from its settings, which the address carries.
+
+from . import paths as _paths
+
+
+@app.get("/research/paths", include_in_schema=False)
+def paths_page() -> _HTMLResponse:
+    return page("paths.html", "paths")
+
+
+@app.get("/api/paths/sources")
+def paths_sources(request: _Request) -> dict:
+    """205(1): every series the simulator takes (the Portfolio Construction Lab's inputs, saved portfolios included),
+    with the defaults."""
+    _local_only(request)
+    return {"sources": _pf.inputs(), "defaults": {**_paths.DEFAULTS, "block": _paths.DEFAULT_BLOCK,
+                                                  "rf_annual": _paths.default_rf_annual(), "mu": 5.0, "sigma": 10.0},
+            "limits": {"paths": _paths.MAX_PATHS, "years": _paths.MAX_YEARS, "leverage": _paths.MAX_LEVERAGE,
+                       "draws": _paths.MAX_DRAWS}, "notes": [_paths.RF_NOTE, _paths.PCT_NOTE]}
+
+
+@app.get("/api/paths/simulate")
+def paths_simulate(request: _Request) -> dict:
+    """205(2)-(4): a simulation from the query's settings (source, key or the stated distribution's fields, block, rf,
+    leverage, paths, years, start, dd, ruin, seed)."""
+    _local_only(request)
+    try:
+        return _paths.simulate(dict(request.query_params))
+    except _paths.PathsError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None

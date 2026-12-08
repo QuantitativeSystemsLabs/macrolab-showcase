@@ -32,7 +32,7 @@ export function togglesHtml(models, ui, industry = null) {
   if (!list.length) return "";
   const off = new Set(ui.off || []);
   return `<span class="rg-toggles-label">Factors in this model:</span> ` + list.map((f) =>
-    `<label class="check" title="${escapeHtml(f.title)}"><input type="checkbox" data-toggle="${escapeHtml(f.id)}"` +
+    `<label class="check" data-card-factor="${escapeHtml(f.id)}"><input type="checkbox" data-toggle="${escapeHtml(f.id)}"` +
     `${off.has(f.id) ? "" : " checked"}> ${escapeHtml(f.name)}${f.market ? ' <span class="rg-unit">market</span>' : ""}</label>`
   ).join("");
 }

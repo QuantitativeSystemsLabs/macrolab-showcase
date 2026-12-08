@@ -1,7 +1,7 @@
 """Release calendar, step C-1 (build spec decisions 47, 58, 59): parser, storage and the data behind `/calendar`.
 
 Source: Forex Factory's "Weekly Export" (Fair Economy, Inc.), JSON, linked from https://www.forexfactory.com/calendar,
-for Anvith's personal use (decision 59). Every event has `title`, `country` (a currency code), `date` (ISO 8601 with
+for the user's personal use (decision 59). Every event has `title`, `country` (a currency code), `date` (ISO 8601 with
 offset, New York time as published), `impact`, `forecast` and `previous`; the export has no actual values.
 
 Storage is git-ignored (`data/calendar/`, decision 59(2)): `raw/<week-start>.json` (the export exactly as received),
@@ -235,7 +235,7 @@ def import_from_dir(folder: Path, base: Path | None = None) -> list[tuple[str, P
 
 
 # ---------------------------------------------------------------------------
-# Live fetch (each request approved by Anvith; decision 59(6))
+# Live fetch (each request approved; decision 59(6))
 # ---------------------------------------------------------------------------
 
 CHALLENGE = re.compile(r"just a moment|cf-browser-verification|challenge-form|/cdn-cgi/challenge-platform/h/", re.I)

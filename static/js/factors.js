@@ -17,10 +17,15 @@ import { VIEWS as GEO_VIEWS, geoWidth, compassScale, ticks, signed, geoQuery, el
 import {
   l32Defaults, sanitizeL32, encodeL32, decodeL32, exposureQuery, bookExposureQuery, stressQuery, validRow, PRESETS,
   MODE3, FACTOR_KEYS, HSIZES, rowOptions, sanitizeFs, modelLabel, PAGE_FS, localRefusal, varQuery, modelSummary, sampleChanged,
+  setRiskModel, bookQuery, seriesQuery, episodesQuery, rowParam,
 } from "./factors_l32_core.js";
+import { exposureRows, betaRows, betaNote, sectorRows, liquidityRows, liquidityLine, modelBasedRows, episodeRows,
+  EPISODE_LABEL } from "./factors_book.js";
 import { activeBook, ioLine, emptyText, chainParts, breakdownRows, MARK, NO_BOOK } from "./factors_chain.js";
 import { stabilityHtml, STABILITY_METHOD } from "./stability.js";
-import { renderExportLine } from "./export_line.js";
+import { renderDataStatus } from "./export_line.js";
+import { enhanceSelect, enhanceChecks } from "./picker.js";                                  // decision 210(1)
+const geoMax = 200;           // 210(2): the default of the setting geometry_instruments (the server states the limit)
 import { labelledTex, fittedTex, fitLine, coefficientRows, chartKind, fitSvg, sumsBar,
   SQUARES_MAX_POINTS, fittedModelTex, workedDay, workedDayTex, workedDayLines, symbolKeyRows } from "./factors_fit.js";
 import {
@@ -29,6 +34,7 @@ import {
   holdingsRows, accountLine, scopeLine, grossLine, headerUnit, stripUnit,
 } from "./factors_read.js";
 import { fmtNum } from "./format.js";
+import { constructionQuery, renderConstruction, initConstruction } from "./factors_construction.js";   // 207(1)
 import { trendRows, triggerRows, compositeBar, trendChartSvg, statRows, STAT_HEADERS, swatch, SECTOR_CELL, SECTOR_CELL_TITLE,
   trendSummary, chartSentence } from "./factors_trend.js";
 
@@ -91,8 +97,9 @@ function initModelBar() {
   const bar = $("fx-modelbar"), toc = $("fx-toc");
   const measure = () => {
     const tocH = getComputedStyle(toc).position === "sticky" ? toc.offsetHeight : 0;
+    const barH = getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;   // 209(4): the bar scrolls
     document.documentElement.style.setProperty("--fx-toc-h", `${tocH}px`);
-    document.documentElement.style.setProperty("--fx-sticky-h", `${tocH + bar.offsetHeight}px`);
+    document.documentElement.style.setProperty("--fx-sticky-h", `${tocH + barH}px`);
   };
   if (window.ResizeObserver) { const ro = new ResizeObserver(measure); ro.observe(bar); ro.observe(toc); }
   window.addEventListener("resize", measure);
@@ -101,6 +108,7 @@ function initModelBar() {
   $("fx-mb-excl").addEventListener("click", (ev) => {
     ev.preventDefault();
     const d = $("fx-excl");
+    $("fx-more").open = true;                                        // 209(6): the exclusions sit in More settings
     d.open = true;
     d.scrollIntoView({ block: "center" });
     const s = d.querySelector("summary");
@@ -390,6 +398,7 @@ function initControls() {
     state.series = SERIES.filter((k) => boxes.querySelector(`input[value="${k}"]`).checked);
     changed();
   });
+  enhanceChecks(boxes, { label: "Search series for the matrix" });                     // 210(1)
   $("fx-pick-all").addEventListener("click", () => { state.series = [...SERIES]; changed(); });
   $("fx-pick-none").addEventListener("click", () => { state.series = []; changed(); });
   for (const r of document.querySelectorAll('input[name="fx-mx"]')) {
@@ -507,11 +516,12 @@ function renderBook(j) {
   const body = el("tbody");
   const denom = b.denominator_usd;
   for (const p of b.positions) {
-    const size = p.contracts != null ? `${p.contracts} contract${p.contracts === 1 ? "" : "s"}` : "USD notional";
+    const size = p.contracts != null ? `${p.contracts} contract${p.contracts === 1 ? "" : "s"}` :
+      p.shares != null ? `${p.shares} share${p.shares === 1 ? "" : "s"}` : "USD notional";
     body.append(el("tr", { "data-root": p.code },
       el("td", { text: p.code }), el("td", { text: p.series }), el("td", { text: p.side }),
       el("td", { class: "num", text: size }),
-      el("td", { text: p.price ? `${p.price} (${p.price_date})` : "—" }),
+      el("td", { text: p.price ? `${p.price} (${p.price_date})${p.stale ? " stale" : ""}` : "—", ...(p.note ? { title: p.note } : {}) }),
       el("td", { class: "num", text: fmtUsd(p.notional_usd) }),
       el("td", { class: "num", text: denom ? fmtPct(p.notional_usd / denom, 1) : "—" }),
       el("td", { class: "num", text: p.series in rc ? fmtPct(rc[p.series], 1) : "—" })));
@@ -525,7 +535,11 @@ function renderBook(j) {
   if (denom) rows.push(["Gross leverage (sum of absolute notionals ÷ base)", `${b.gross_leverage.toFixed(2)}×`],
     ["Net leverage", `${b.net_leverage.toFixed(2)}×`]);
   $("fx-book-kv").replaceChildren(kvTable("fx-book-summary", { rows }));
-  setNotes("fx-book-notes", ["Rows: the hypothetical book entered below (Hypothetical book section).",
+  renderMeasures(j.measures);
+  setNotes("fx-book-notes", ["Rows: the hypothetical book entered below (Hypothetical book section), or a book saved on the Import data page.",
+    "Beta-adjusted net: the sum of each holding's notional × its beta on SPY's excess return over its last 252 daily rows; a holding with fewer than 60 rows is left out, named.",
+    "Days to liquidate: |notional| ÷ (participation rate × median daily dollar volume over the last 63 rows); the futures stores hold no volume.",
+    "Shares: shares × the last stored close; a close older than 7 days is marked stale.",
     "Weight = signed notional ÷ the hypothetical account value; notional = contracts × multiplier × the family's latest settled price, or USD as typed."]);
 }
 
@@ -540,7 +554,17 @@ function renderRisk(j) {
     $("fx-rc").replaceChildren();
     setNotes("fx-risk-notes", methodLines(j && j.settings));
   };
+  renderAsync(j);
   if (!j || !j.book) { empty((j && j.message) || NO_BOOK); return; }
+  if (!r && j.model_based && j.model_based.label) {                 // 198(4)(2): the model-based figures
+    $("fx-risk-line").replaceChildren(el("p", { class: "fx-banner", id: "fx-model-based", text: j.model_based.label }),
+      kvTable("fx-risk-table", { rows: modelBasedRows(j.model_based) }));
+    $("fx-rc").replaceChildren();
+    setNotes("fx-risk-notes", [`Annualisation ${j.model_based.annualisation}.`,
+      "Model-based: factor variance plus specific variance (residuals uncorrelated), as Book exposure states; a holding with a short history is fitted on its own history to the window's end.",
+      ...methodLines(j.settings)]);
+    return;
+  }
   if (!r) { empty(j.reason || (j.settings && j.settings.book_blocked) || "Book-level risk is not available for these settings."); return; }
   $("fx-risk-line").replaceChildren(kvTable("fx-risk-table", riskRows(r)));
   const rows = r.contributions.map((c) => el("div", { class: "fx-rc-row", "data-family": c.family },
@@ -565,6 +589,19 @@ function thinCell(text, r) {
 function renderVar(j, book) {
   setStatus("var", j.error ? "not available" : status.var(j, book));
   setWindow("fx-var-window", j.settings, j.var && j.var.n);
+  if (!j.var && j.model_based && j.model_based.var_rows) {       // 198(4)(2): parametric VaR and ES on the model's σ
+    const head = el("tr", {}, ...["Method", "Confidence", "Horizon", "VaR (%)", "VaR (USD)", "Expected shortfall (%)",
+      "Expected shortfall (USD)"].map((h, i) => el("th", { scope: "col", class: i >= 3 ? "num" : "", text: h })));
+    const body = el("tbody", {}, ...j.model_based.var_rows.map((r) => el("tr", { "data-row": `${r.method}-${r.alpha}-${r.horizon}` },
+      el("td", { text: r.method }), el("td", { text: `${Math.round(r.alpha * 100)}%` }),
+      el("td", { text: r.horizon + (r.label ? " (√10-scaled)" : "") }),
+      el("td", { class: "num", text: fmtPct(r.var, 2) }), el("td", { class: "num", text: fmtUsd(r.var_usd) }),
+      el("td", { class: "num", text: fmtPct(r.es, 2) }), el("td", { class: "num", text: fmtUsd(r.es_usd) }))));
+    $("fx-var").replaceChildren(el("p", { class: "fx-banner", id: "fx-var-model-based", text: j.model_based.label }),
+      el("table", { class: "fx-table", id: "fx-var-table" }, el("thead", {}, head), body));
+    setNotes("fx-var-notes", ["Parametric: normal, mean taken as 0, on the model-based σ.", ...methodLines(j.settings)]);
+    return;
+  }
   if (!j.var) {
     // 151(7)(g): with no book the section says what to do.
     const why = j.error ? j.error : book && book.kind === "hypothetical" ? (j.reason || "Not available for these settings.") :
@@ -759,6 +796,7 @@ function renderInstruments(ins) {
 function renderTrend() {
   if (!lastTrend) return;
   const { m, t } = lastTrend;
+  if (t && t.construction) renderConstruction(t.construction);
   const fams = (m && m.families) || [];
   const dates = [...new Set(fams.map((f) => f.last_date))];
   $("fx-trend-asof").textContent = fams.length ?
@@ -824,12 +862,12 @@ async function refresh() {
   try {
     const [book, reg, trend, ts] = await Promise.all([getJson(`/api/factors/book?${q}`),
       getJson(`/api/factors/regime?${apiQuery(state, { regime: true })}`),
-      getJson("/api/factors/cta-trend"), getJson(`/api/factors/tsmom?${q}`)]);   // 154(5)
+      getJson("/api/factors/cta-trend"), getJson(`/api/factors/tsmom?${q}&${constructionQuery()}`)]);   // 154(5), 207(1)
     renderRegime(reg); renderData(book.data || []);              // Book and Risk: refreshL32 (they follow the hypothetical book)
     lastTrend = { m: trend, t: ts };
     renderTrend();
     tidyTables();
-    renderExportLine($("fx-export-line"), book.export_status);       // 142(2): the weekly export reminder
+    renderDataStatus($("fx-export-line"), book.export_status);       // 209(2): the futures data status
   } catch (err) {
     $("fx-state-line").textContent = `Could not load: ${err.message}`;
   }
@@ -863,6 +901,8 @@ function initGeometry(seriesList) {
   const setInst = (list) => { geo.inst = list; saveGeo(); syncGeo(); refreshGeometry(); };
   $("fx-geo-inst-boxes").addEventListener("change", () =>
     setInst([...document.querySelectorAll("#fx-geo-inst-boxes input:checked")].map((x) => x.value)));
+  enhanceChecks($("fx-geo-inst-boxes"), { label: "Search instruments for the Factor betas chart",
+    max: geoMax, maxText: (n) => `Geometry shows at most ${geoMax} instruments (the setting geometry_instruments): ${n} were chosen; the first ${geoMax} kept.` });
   $("fx-geo-inst-all").addEventListener("click", () => setInst(seriesList.map((s) => s.key)));
   $("fx-geo-inst-none").addEventListener("click", () => setInst([]));
   $("fx-geo-inst-default").addEventListener("click", () => setInst(null));
@@ -990,9 +1030,13 @@ function legend(items) {
 
 // 128 B3: Factor 2 "none": the chosen instruments ranked by standardised beta on Factor 1, ±1 standard error. No book
 // (134(1)); every label inside the plot box (134(3)).
+let stripShowAll = false;      // 210(2): the ranked strip shows the 25 highest and lowest above 50 instruments
+
 function drawStrip(host, j, width) {
   const raw = l32.gb === "raw";
-  const rows = stripRows(scaledPoints(j.points, l32.gb));
+  const allRows = stripRows(scaledPoints(j.points, l32.gb));
+  const fold = allRows.length > 50 && !stripShowAll;
+  const rows = fold ? [...allRows.slice(0, 25), ...allRows.slice(-25)] : allRows;
   if (!rows.length) { host.replaceChildren(el("p", { class: "fx-absent", text: "No instruments to rank: tick at least one." })); return; }
   const rowH = 24, right = 20, top = 26, h = top + rows.length * rowH + 30;
   const left = stripLeft(rows);                                       // the widest row label fits (134(3))
@@ -1016,7 +1060,14 @@ function drawStrip(host, j, width) {
         : `<circle class="${r.kind === "hollow" ? "fx-pt-hollow" : "fx-pt"}" cx="${X(r.x)}" cy="${y}" r="4"><title>${r.key}: ${signed(r.x, 3)} ± ${r.se.toFixed(3)}</title></circle>`);
   });
   parts.push(`<text x="${left}" y="14">${axisLabel(j.axes[0], l32.gb)}</text>`);    // 145(5): the axis in its unit
-  host.innerHTML = `<svg class="fx-compass" id="fx-strip-svg" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}" role="img" aria-label="Factor betas on ${j.axes[0].name}, ranked">${parts.join("")}</svg>`;
+  const svg = `<svg class="fx-compass" id="fx-strip-svg" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}" role="img" aria-label="Factor betas on ${j.axes[0].name}, ranked">${parts.join("")}</svg>`;
+  host.innerHTML = allRows.length > 50 && stripShowAll ? `<div class="fx-strip-scroll">${svg}</div>` : svg;
+  if (allRows.length > 50) {                                         // 210(2): the 25 highest and lowest, or all
+    const b = el("button", { type: "button", class: "pin-btn", id: "fx-strip-all",
+      text: stripShowAll ? "Show the 25 highest and lowest" : `Show all ${allRows.length} (the 25 highest and the 25 lowest shown)` });
+    b.addEventListener("click", () => { stripShowAll = !stripShowAll; drawStrip(host, j, width); });
+    host.append(el("p", {}, b));
+  }
   if (raw) host.append(noteDrawer("About raw betas", null, el("p", { class: "caption fx-prose", id: "fx-raw-note", text: RAW_NOTE })));
   legend(betaLegend(rows, l32.gb));                                  // 151(4): only what is drawn
   renderBetaTable(j);
@@ -1122,6 +1173,12 @@ async function getOrError(url) {
 
 async function changedL32() {
   fromLink = false;
+  if (l32.book && bookSig !== null && l32.rows.map(rowParam).join(",") !== bookSig) {
+    l32.book = null; bookSig = null; $("fx-book-msg").textContent = "";      // edited rows are hypothetical rows
+  }
+  if (!l32.rm && l32.rows.map(rowParam).join(",") !== rowsSig) {
+    try { await loadModel(); } catch { /* keep the model */ }        // 198(1): the default follows the book's holdings
+  }
   save();
   syncL32();
   await refreshL32();
@@ -1134,6 +1191,9 @@ function syncL32() {
   $("fx-hon").checked = l32.hon;
   $("fx-hyp-editor").classList.toggle("fx-off", !l32.hon);
   $("fx-hacct").value = l32.hacct == null ? "" : String(l32.hacct);
+  $("fx-mb-acct").value = l32.hacct == null ? "" : String(l32.hacct);
+  $("fx-frac").checked = l32.frac; $("fx-blume").value = l32.blume ? "1" : "0"; $("fx-part").value = String(l32.part);
+  if ($("fx-book-pick").options.length) $("fx-book-pick").value = l32.book || "";
   setStatus("hypothetical", status.hypothetical(l32, l32.rows));
   // 128 B1: the Micro | Full-size toggle filters the code dropdown; a row keeps its code whatever the toggle says.
   $("fx-hyp-size-toggle").replaceChildren(el("span", { class: "fx-group", role: "group", "aria-label": "Contract size" },
@@ -1141,17 +1201,19 @@ function syncL32() {
       "aria-pressed": String(l32.hsize === s), text: s === "micro" ? "Micro" : "Full-size" }))));
   const codeSelect = (r) => {
     const opts = rowOptions(contractsTable, l32.hsize, r.code);
-    const extra = r.kind === "usd" ? instrumentKeys.filter((k) => !opts.some((o) => o.code === k)).map((k) => ({ code: k, label: `${k} (imported)` })) : [];
+    const extra = r.kind !== "c" ? instrumentKeys.filter((k) => !opts.some((o) => o.code === k)).map((k) => ({ code: k, label: k.startsWith("eq-") ? `${k.slice(3).toUpperCase()} (Equity Lab)` : `${k} (imported)` })) : [];
     const s = el("select", { class: "fx-h-code", "aria-label": "Instrument or contract code" },
       ...[...opts, ...extra].map((o) => el("option", { value: o.code, text: o.label })));
     s.value = r.code;
     return s;
   };
   const body = $("fx-hyp-rows");
+  queueMicrotask(() => { for (const s of body.querySelectorAll(".fx-h-code")) enhanceSelect(s, { label: "Search instrument or contract code" }); });   // 210(1)
   body.replaceChildren(...l32.rows.map((r, i) => el("tr", { "data-i": String(i) },
     el("td", {}, codeSelect(r)),
     el("td", {}, (() => { const s = el("select", { class: "fx-h-kind", "aria-label": "Size in" },
-      el("option", { value: "c", text: "contracts" }), el("option", { value: "usd", text: "USD notional" })); s.value = r.kind; return s; })()),
+      el("option", { value: "c", text: "contracts" }), el("option", { value: "sh", text: "shares" }),
+      el("option", { value: "usd", text: "USD notional" })); s.value = r.kind; return s; })()),
     el("td", {}, (() => { const s = el("select", { class: "fx-h-side", "aria-label": "Side" },
       el("option", { value: "long", text: "long" }), el("option", { value: "short", text: "short" })); s.value = r.side; return s; })()),
     el("td", { class: "num" }, el("input", { type: "number", class: "fx-h-size", value: String(r.size), min: "0", "aria-label": "Size" })),
@@ -1268,16 +1330,19 @@ function setFs(list) {
 }
 
 async function loadSeriesList() {
-  const j = await getJson("/api/factors/series");
-  factorMeta = Object.fromEntries(j.factors.map((f) => [f.key, f]));
-  factorMethod = j.factor_method || [];
+  if (l32.book) await openNamedBook(l32.book);                    // 198(2)(4): /factors?book=<id>
+  const j = await getJson(`/api/factors/series?${seriesQuery(l32)}`);
+  applySeries(j);
+  renderBookPicker();
   contractsTable = j.contracts || {};
   instrumentKeys = j.series.filter((s) => s.kind === "instrument").map((s) => s.key);
   seriesKeys = j.series.map((s) => s.key);
   const sel = $("fx-ex-series");
   sel.replaceChildren(...j.series.map((s) => el("option", { value: s.key,
-    text: s.kind === "instrument" ? `${s.key} (${s.instrument_type}, imported)` : s.key })));
+    text: s.kind !== "instrument" ? s.key : s.key.startsWith("eq-") ? `${s.key.slice(3).toUpperCase()} (stock, Equity Lab)`
+      : `${s.key} (${s.instrument_type}, imported)` })));
   if (![...sel.options].some((o) => o.value === l32.ex)) l32.ex = "ES";
+  enhanceSelect(sel, { label: "Search the instrument" });                               // 210(1)
   syncL32();
   initGeometry(j.series);
   renderFsBoxes();
@@ -1656,7 +1721,7 @@ async function refreshL32() {
     getOrError(`/api/factors/book-exposure?${bookExposureQuery(base, l32)}`),
     getOrError(`/api/factors/stress?${stressQuery(base, l32)}`),
     getOrError(`/api/factors/var?${varQuery(base, l32)}`),                    // 151(7)(e): the active book
-    getOrError(`/api/factors/book?${varQuery(base, l32)}`)]);                 // register 13.58: Book and Risk on it too
+    getOrError(`/api/factors/book?${bookQuery(base, l32)}`)]);                // register 13.58: Book and Risk on it too
   if (ticket !== l32Ticket) return;
   refreshRolling();                                                  // decision 183: when its drawer is open
   lastHoldings = (st.holdings && st.holdings.notionals_usd) || {};
@@ -1679,7 +1744,165 @@ async function refreshL32() {
   renderStress(st, book);
   renderVar(v, book);
   renderChain(book, bx, st, v);
+  if (isOpen("episodes")) refreshEpisodes();
   tidyTables();
+}
+
+// ---- 198: the equity book's measures, the asynchrony note, the risk model, named books and episodes ----------------
+
+function renderMeasures(m) {
+  const host = $("fx-measures");
+  if (!m) { host.replaceChildren(); return; }
+  const t = (id, headers, rows, numFrom) => table(id, headers, rows.map((r) => ({ attrs: { "data-key": r.key }, cells: r.cells })), numFrom);
+  host.replaceChildren(
+    el("h3", { class: "fx-h3", text: "Exposure" }), kvTable("fx-measure-exposure", { rows: exposureRows(m) }),
+    el("h3", { class: "fx-h3", text: "Beta-adjusted net, by holding" }),
+    el("div", { class: "fx-scroll" }, t("fx-measure-beta", ["Holding", "Notional (USD)", "Beta", "Rows", "Beta × notional (USD)"], betaRows(m), 1)),
+    el("p", { class: "caption", id: "fx-measure-beta-note", text: betaNote(m) }),
+    el("h3", { class: "fx-h3", text: "Sector" }),
+    el("div", { class: "fx-scroll" }, t("fx-measure-sector", ["Sector", "Gross (USD)", "Net (USD)", "Share of gross", "Holdings"], sectorRows(m), 1)),
+    el("h3", { class: "fx-h3", text: "Days to liquidate" }),
+    el("div", { class: "fx-scroll" }, t("fx-measure-liq", ["Holding", "Notional (USD)", "Median daily dollar volume (USD)", "Days to liquidate"], liquidityRows(m), 1)),
+    el("p", { class: "caption", id: "fx-measure-liq-line", text: liquidityLine(m) }));
+}
+
+function renderAsync(j) {
+  const a = j && j.asynchrony;
+  const host = $("fx-async");
+  host.hidden = !a;
+  if (!a) { host.replaceChildren(); return; }
+  host.replaceChildren(a.note, " ", el("button", { type: "button", class: "pin-btn", id: "fx-async-weekly", text: "Switch to weekly" }));
+}
+
+let modelList = [];
+let defaultModel = "macro";
+let rowsSig = "";
+let bookSig = null;                                     // the named book's rows as opened (an edit makes them hypothetical)
+
+/** 198(1): the model select: the default for the book first, then every model (a missing one disabled, its sentence
+ *  on hover). */
+function renderModelSelect() {
+  const sel = $("fx-model");
+  const name = (k) => (modelList.find((m) => m.key === k) || { name: k }).name;
+  sel.replaceChildren(el("option", { value: "", text: `Default: ${name(defaultModel)}` }),
+    ...modelList.map((m) => el("option", { value: m.key, text: m.name + (m.missing ? " (data missing)" : ""),
+      ...(m.missing ? { disabled: "", title: m.missing } : {}) })));
+  sel.value = l32.rm || "";
+}
+
+async function renderBookPicker() {
+  try {
+    const j = await getJson("/api/factors/books");
+    const sel = $("fx-book-pick");
+    sel.replaceChildren(el("option", { value: "", text: "hypothetical rows" }),
+      ...j.books.map((b) => el("option", { value: b.id, text: `${b.name} (${b.rows} rows)` })));
+    sel.value = l32.book || "";
+  } catch { /* no picker */ }
+}
+
+/** 198(2)(4): open a saved book: its rows matched again now; rows that no longer match are listed with links. */
+async function openNamedBook(id) {
+  const j = await getOrError(`/api/factors/named-book?book=${encodeURIComponent(id)}`);
+  if (j.error) { $("fx-book-msg").textContent = j.error; l32.book = null; return; }
+  l32.book = j.id;
+  l32.rows = j.hyp.map((x) => { const [code, kind, side, size] = x.split(":"); return validRow({ code, kind, side, size: Number(size) }); }).filter(Boolean);
+  l32.hon = true;
+  bookSig = l32.rows.map(rowParam).join(",");
+  const msg = $("fx-book-msg");
+  msg.replaceChildren(`Book: ${j.name} (saved ${j.saved_utc.slice(0, 10)}), ${j.hyp.length} of ${j.rows} rows open.`);
+  if (j.waiting.length) {
+    msg.append(" Not matched now: ", ...j.waiting.flatMap((w, i) => [i ? ", " : "", w.identifier]), " (",
+      el("a", { href: "/import", text: "import them" }), " or ", el("a", { href: "/research/equities", text: "add them in the Equity Lab" }), ").");
+  }
+}
+
+/** 198(1): read the active model's factors (the chosen one, or the default for the book) and make them the page's. */
+async function loadModel() {
+  const j = await getJson(`/api/factors/series?${seriesQuery(l32)}`);
+  applySeries(j);
+}
+
+function applySeries(j) {
+  modelList = j.models || [];
+  defaultModel = j.default_model || "macro";
+  setRiskModel({ key: j.model ? j.model.key : "macro", factors: j.factors, presets: j.model ? j.model.presets : null });
+  factorMeta = Object.fromEntries(j.factors.map((f) => [f.key, f]));
+  factorMethod = j.factor_method || [];
+  const before = l32.factors.length;
+  l32.fs = sanitizeFs(l32.fs);
+  l32.factors = l32.factors.filter((k) => l32.fs.includes(k));
+  if (before && !l32.factors.length) l32.factors = [l32.fs[0]];   // another model: shock its first factor (the market)
+  l32.shocks = { ...PRESETS, ...Object.fromEntries(Object.entries(l32.shocks).filter(([k]) => FACTOR_KEYS.includes(k))) };
+  rowsSig = l32.rows.map(rowParam).join(",");
+  renderModelSelect();
+  renderFsBoxes();
+  fillGeoFactors();
+  syncModelLines();
+}
+
+let epTicket = 0;
+let epCustom = null;
+async function refreshEpisodes() {
+  const ticket = ++epTicket;
+  setStatus("episodes", "computing…");
+  const j = await getOrError(`/api/factors/episodes?${episodesQuery(apiQuery(state), l32, epCustom)}`);
+  if (ticket !== epTicket) return;
+  if (j.error || !j.episodes || !j.episodes.length) {
+    $("fx-episodes").replaceChildren(el("p", { class: "fx-absent", text: j.error || j.message || NO_BOOK }));
+    setStatus("episodes", j.error ? "not available" : "no book loaded");
+    return;
+  }
+  const head = el("tr", {}, ...["Episode", "Dates", "Factor replay (USD)", "Worst day (USD)", "Largest fall (USD)",
+    "Direct replay (USD)", "Worst day (USD)", "Largest fall (USD)"].map((h, i) => el("th", { scope: "col", class: i >= 2 ? "num" : "", text: h })));
+  const body = el("tbody", {}, ...episodeRows(j).map((r) => el("tr", { "data-episode": r.key },
+    ...r.cells.map((c, i) => el("td", { class: i >= 2 && !/needs|starts|not computed|No /.test(c) ? "num" : "fx-labels", text: c })))));
+  $("fx-episodes").replaceChildren(el("p", { class: "caption", text: `${j.model.name} risk model: ${EPISODE_LABEL}.` }),
+    el("div", { class: "fx-scroll" }, el("table", { class: "fx-table", id: "fx-episodes-table" }, el("thead", {}, head), body)));
+  const n = j.episodes.filter((e) => e.factor && e.factor.computed).length;
+  setStatus("episodes", `${n} of ${j.episodes.length} episodes replayed (${j.model.name})`);
+  setNotes("fx-ep-notes", ["Factor replay: the book's exposure column today (USD per +1% or +1 bp) times each factor's realised daily move over the episode, specific returns 0, notionals held constant.",
+    "Direct replay: each holding's own daily returns over the episode times today's notional, where every holding covers the whole episode.",
+    "Each: the episode's total, its worst day, and the largest peak-to-trough fall of the cumulative sum."]);
+  tidyTables($("fx-episodes"));
+}
+
+function initEquityBook() {
+  $("fx-model").addEventListener("change", async () => {
+    l32.rm = $("fx-model").value || null;
+    fitUi.av = null;
+    await loadModel();
+    l32.fs = [...PAGE_FS];                                          // a model switch starts from its own factor set
+    l32.factors = l32.fs.length ? [l32.fs[0]] : [];
+    renderFsBoxes(); fillGeoFactors();
+    changedL32();
+  });
+  $("fx-book-pick").addEventListener("change", async () => {
+    const id = $("fx-book-pick").value;
+    if (id) await openNamedBook(id); else { l32.book = null; $("fx-book-msg").textContent = ""; }
+    changedL32();
+  });
+  $("fx-mb-acct").addEventListener("change", () => { const n = Number($("fx-mb-acct").value); l32.hacct = n > 0 ? n : null; changedL32(); });
+  $("fx-frac").addEventListener("change", () => { l32.frac = $("fx-frac").checked; changedL32(); });
+  $("fx-blume").addEventListener("change", () => { l32.blume = $("fx-blume").value === "1"; changedL32(); });
+  $("fx-part").addEventListener("change", () => {
+    const v = Number($("fx-part").value);
+    if (Number.isFinite(v) && v > 0 && v <= 100) l32.part = v; else $("fx-part").value = String(l32.part);
+    changedL32();
+  });
+  $("fx-async").addEventListener("click", (ev) => {              // 198(4)(3): one click, never automatic
+    if (!ev.target.closest("#fx-async-weekly")) return;
+    state.freq = "weekly";
+    changed();
+  });
+  const d = drawerOf("episodes");
+  if (d) d.addEventListener("toggle", () => { if (d.open) refreshEpisodes(); });
+  $("fx-ep-run").addEventListener("click", () => {
+    const a = $("fx-ep-from").value, b = $("fx-ep-to").value;
+    if (!a || !b || b <= a) { $("fx-ep-msg").textContent = "Choose a start and a later end date."; return; }
+    $("fx-ep-msg").textContent = "";
+    epCustom = { from: a, to: b };
+    refreshEpisodes();
+  });
 }
 
 /** 151(7)(b), (c), (d): the chain strip in the model bar and the input/output line of the four sections. */
@@ -1696,7 +1919,18 @@ function renderChain(book, bx, st, v) {
   $("fx-chain").replaceChildren(...kids);
 }
 
+async function reloadConstruction() {
+  // 207(1): only the factor's answer is fetched again; a refused setting is said under the controls
+  $("fx-tc-error").textContent = "";
+  const r = await fetch(`/api/factors/tsmom?${apiQuery(state)}&${constructionQuery()}`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("fx-tc-error").textContent = j.detail || `the server answered ${r.status}`; return; }
+  if (lastTrend) lastTrend.t = j;
+  renderTrend(); tidyTables($("fx-trend"));
+}
+
 function initTrend() {
+  initConstruction(reloadConstruction);
   $("fx-trend-sectors").addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-sector]");
     if (!b) return;
@@ -1737,8 +1971,11 @@ function init() {
   state = load();
   initControls();
   initModelBar();
+  getJson("/api/factors/export-status").then((s) => renderDataStatus($("fx-export-line"), s))   // 209(2)
+    .catch(() => renderDataStatus($("fx-export-line"), null));
   initTrend();
   initFit();
+  initEquityBook();
   initRolling((opts) => rollingQuery(apiQuery(state), l32, opts), () => Boolean(l32.hon && l32.rows && l32.rows.length));
   if ($("fx-roll-formula")) {
     $("fx-roll-formula").innerHTML = texDisplay(String.raw`y_s = \alpha + \sum_k \beta_k x_{k,s} + \varepsilon_s`);

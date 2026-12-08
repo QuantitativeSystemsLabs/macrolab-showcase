@@ -56,7 +56,20 @@ function xTicks(t0, t1, width) {
 import { yBounds } from "./chart_controls.js";
 import { plotClip, chevronsFor } from "./bounds_svg.js";
 
-export function drawChart(svg, growth, animateLine = true) {
+/** 206(1): the holdout band (a revealed holdout of a saved portfolio) as an SVG rectangle and its label, clipped to
+ *  the chart's dates; "" when there is none or it lies outside the chart. */
+export function holdoutBand(holdout, t0, t1, x, top, plotH) {
+  if (!holdout || !holdout.from || !holdout.to) return "";
+  const a = Math.max(toTime(holdout.from), t0), b = Math.min(toTime(holdout.to), t1);
+  if (!(b > a)) return "";
+  const xa = x(a), xb = x(b);
+  const when = String(holdout.revealed_utc || "").slice(0, 10);
+  return `<g class="holdout-band"><rect x="${xa.toFixed(2)}" y="${top}" width="${(xb - xa).toFixed(2)}" ` +
+    `height="${plotH}"/><text class="holdout-label" x="${(xa + 4).toFixed(2)}" y="${top + 12}">holdout, revealed ` +
+    `${when}</text></g>`;
+}
+
+export function drawChart(svg, growth, animateLine = true, holdout = null) {
   const yb = yBounds("fund-growth");      // decision 92(5): fixed bounds in $ of the growth of $100
   const width = Math.max(320, svg.clientWidth || 960);
   const height = svg.clientHeight || 340;
@@ -108,6 +121,7 @@ export function drawChart(svg, growth, animateLine = true) {
         <stop offset="100%" stop-color="#844C4C" stop-opacity="0"/>
       </linearGradient>
     </defs>${clip.defs}
+    ${holdoutBand(holdout, t0, t1, x, pad.top, plotH)}
     <g class="grid">${grid.filter((g) => g.startsWith("<line")).join("")}</g>
     ${grid.filter((g) => g.startsWith("<text")).join("")}
     ${inRange ? `<line class="base" x1="${pad.left}" x2="${pad.left + plotW}" y1="${base}" y2="${base}"/>` : ""}

@@ -164,7 +164,7 @@ def test_install_script_targets():
     assert '$Pythonw  = Join-Path $Repo ".venv\\Scripts\\pythonw.exe"' in ps
     assert '$Launcher = Join-Path $Repo "tools\\launch_macrolab.pyw"' in ps
     assert "$Link.TargetPath       = $Pythonw" in ps and '$Link.Arguments        = "`"$Launcher`""' in ps
-    assert "$Link.WorkingDirectory = $Repo" in ps and '$Icon     = Join-Path $Repo "static\\favicon.ico"' in ps
+    assert "$Link.WorkingDirectory = $Kind.Start" in ps and '$Icon     = Join-Path $Repo "static\\favicon.ico"' in ps
     assert 'GetFolderPath("Desktop")' in ps and 'GetFolderPath("Programs")' in ps
     assert "Remove-Item $Path -Force" in ps                               # idempotent: re-running replaces
     assert (PROJECT_ROOT / "static" / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"

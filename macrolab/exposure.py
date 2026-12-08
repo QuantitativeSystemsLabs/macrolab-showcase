@@ -37,8 +37,8 @@ from . import futures_calendar as fc
 from . import instrument_import as ii
 from . import regression
 from . import risk
+from . import series as sr
 
-SELF_EXCLUSION = fs.FACTOR_SERIES                         # the exposure table leaves the own factor out (119(4))
 SELF_NOTE = "{key} is left out of its own factor ({factor}): the instrument is the factor's series (instrument-as-factor)"
 EXACT_NOTE = "In book exposure and stress, {key} maps onto {factor} exactly (β = 1)"          # 120(1)
 DXY_NOTE = ("the dollar factor contains this currency: euro ≈ 57.6% (6E) / pound ≈ 11.9% (6B) of DXY's weights; R² is "
@@ -95,13 +95,33 @@ class ExposureError(ValueError):
 # The instrument's returns
 # ---------------------------------------------------------------------------
 
+INSTRUMENT_FIELDS = ("slug", "name", "instrument_type", "series", "basis", "frequency", "currency", "close_tz",
+                     "excess_return", "excess_note")
+
+
 def instruments(base: Path | None = None) -> list[dict]:
-    """The imported instruments (`data/instruments/*.json`, git-ignored) with their declared fields (§2.4)."""
+    """The imported instruments (`data/instruments/*.json`, git-ignored) with their declared fields (§2.4), then
+    (decision 197) the series imported on /import, read through `usable.series()`, the one list of usable series."""
     out = []
     for p in sorted(Path(base or ii.OUT_DIR).glob("*.json")):
         j = json.loads(p.read_text(encoding="utf-8"))
-        out.append({k: j.get(k) for k in ("slug", "name", "instrument_type", "series", "basis", "frequency", "currency",
-                                          "close_tz", "excess_return", "excess_note")})
+        out.append({k: j.get(k) for k in INSTRUMENT_FIELDS})
+    if base is None:
+        from . import imports, usable
+        for u in usable.series(lab="risk"):
+            if u["source"] == "import":
+                j = imports.instrument(u["key"])
+                out.append({k: j.get(k) for k in INSTRUMENT_FIELDS})
+            elif u["source"] in ("built-in", "portfolio"):    # 202(4), 203(5): daily ETFs, funds, saved portfolios
+                out.append({"slug": u["key"], "name": u["name"], "instrument_type": u["type"], "series": "return",
+                            "basis": "total", "frequency": "daily", "currency": "USD", "close_tz": NY_TZ,
+                            "excess_return": False, "excess_note": "return minus the per-period risk-free rate "
+                            "(3-month T-bill, Section 5)"})
+            elif u["source"] == "equity":                     # 198(2)(1): the Equity Lab's stocks
+                out.append({"slug": u["key"], "name": u["name"], "instrument_type": "stock", "series": "return",
+                            "basis": "total", "frequency": "daily", "currency": "USD", "close_tz": NY_TZ,
+                            "excess_return": False, "excess_note": "return minus the per-period risk-free rate "
+                            "(3-month T-bill, Section 5)"})
     return out
 
 
@@ -120,10 +140,35 @@ def load_target(key: str, base: Path | None = None, inst_base: Path | None = Non
         return s, {"key": key, "kind": "family" if key != "DXY" else "dxy", "close_tz": NY_TZ,
                    "excess": "futures return (already an excess return; no funding)" if key != "DXY" else
                    "index return (a factor series, not a traded instrument)"}
+    from . import book_measures as _bm
+    if inst_base is None and _bm.is_builtin(key):                  # 202(4): a built-in daily ETF or fund
+        r = _bm.returns(key)
+        desc = {"key": key, "kind": "instrument", "close_tz": NY_TZ, "declared": {
+            "name": key.upper(), "instrument_type": "built-in", "series": "return", "basis": "total",
+            "frequency": "daily", "currency": "USD", "close_tz": NY_TZ},
+            "excess": "return minus the per-period risk-free rate (3-month T-bill, Section 5)"}
+        rf = lab1_factors.risk_free_for(list(r.index), "daily")
+        return r - np.asarray(rf, float), desc
+    if key.startswith(sr.EQUITY_PREFIX) and inst_base is None:      # 198(2)(1): an Equity Lab stock
+        from . import book_measures as bm
+        r = bm.returns(key)
+        if r is None:
+            raise ExposureError(f"{key}: not stored on this machine (the Equity Lab)")
+        desc = {"key": key, "kind": "instrument", "close_tz": NY_TZ, "declared": {
+            "name": key[len(sr.EQUITY_PREFIX):].upper(), "instrument_type": "stock", "series": "return",
+            "basis": "total", "frequency": "daily", "currency": "USD", "close_tz": NY_TZ},
+            "excess": "return minus the per-period risk-free rate (3-month T-bill, Section 5)"}
+        rf = lab1_factors.risk_free_for(list(r.index), "daily")
+        return r - np.asarray(rf, float), desc
     p = Path(inst_base or ii.OUT_DIR) / f"{key}.json"
-    if not p.exists():
-        raise ExposureError(f"unknown series {key!r} (a family, DXY, or an instrument imported with import-instrument)")
-    j = json.loads(p.read_text(encoding="utf-8"))
+    if p.exists():
+        j = json.loads(p.read_text(encoding="utf-8"))
+    else:
+        from . import imports                                # decision 197: a series imported on /import
+        j = imports.instrument(key) if inst_base is None else None
+        if j is None:
+            raise ExposureError(f"unknown series {key!r} (a family, DXY, an instrument imported with "
+                                "import-instrument, or a series imported on the Import data page)")
     if j.get("frequency") != "daily":
         raise ExposureError(f"{key}: {j.get('frequency')} series are not supported here (daily series only)")
     dates = j["dates"][1:] if j["series"] == "price" else j["dates"]
@@ -180,7 +225,32 @@ def _symbol(col: str) -> str:
     return fs.BY_KEY[base_k]["symbol"] + ("_{t-1}" if col.endswith("_lag1") else "_t")
 
 
-NAMES = {k: fs.BY_KEY[k]["name"] for k in fs.KEYS} | {f"{k}_lag1": f"{fs.BY_KEY[k]['name']} (lag 1)" for k in fs.KEYS}
+def _names() -> dict:
+    """Each regressor's name (and its Dimson lag's), for the active risk model (198(1))."""
+    return {k: fs.BY_KEY[k]["name"] for k in fs.KEYS} | {f"{k}_lag1": f"{fs.BY_KEY[k]['name']} (lag 1)" for k in fs.KEYS}
+
+
+def __getattr__(name):
+    """SELF_EXCLUSION (119(4): the exposure table leaves the own factor out) and NAMES answer for the active model."""
+    if name == "SELF_EXCLUSION":
+        return fs.FACTOR_SERIES
+    if name == "NAMES":
+        return _names()
+    raise AttributeError(name)
+
+
+def restricted_keys(key: str, keys: list[str]) -> tuple[list[str], str | None]:
+    """198(1)(4): under Market + sector a stock is regressed on the market and its own industry leg only, any other
+    series on the market alone; the note says which (None under every other model)."""
+    from . import risk_models as rm
+    m = fs.active()
+    if m.key != "sector":
+        return keys, None
+    leg = m.held_industry[key] if key in m.held_industry else rm.industry_of(key)
+    allowed = {rm.MARKET_KEY} | ({leg} if leg else set())
+    note = (f"{key}: the market and its own industry leg ({fs.BY_KEY[leg]['name']}) only" if leg and leg in keys
+            else rm.NO_INDUSTRY.format(key=key) if rm.is_stock(key) else f"{key}: the market alone (not a stock)")
+    return [k for k in keys if k in allowed], note
 
 
 def design(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", exclude_cl: bool = True, ranges=None,
@@ -190,11 +260,12 @@ def design(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", exc
     the close differs from New York), y and the rank gate."""
     y_raw, desc = load_target(key, base, inst_base)
     p = fs.panel(window, freq, exclude_cl, ranges, extra={"__y": y_raw}, base=base, levels=levels, use=use)
-    own = SELF_EXCLUSION.get(key)
+    own = fs.FACTOR_SERIES.get(key)
     out_factor = own if own in p.use else None             # 136 A3: the own factor is left out only when chosen
     if p.late_extras:                                      # 114(2)(g): an instrument starting after the window
         raise ExposureError(p.late_extras[0]["reason"].replace("__y", key))
     keys = [k for k in p.keys if k != out_factor]          # 132(4): only the factors available for this window
+    keys, restricted = restricted_keys(key, keys)           # 198(1)(4): Market + sector
     if not keys:
         if out_factor:
             raise ExposureError(NO_REGRESSOR.format(key=key, factor=fs.BY_KEY[out_factor]["name"]))
@@ -207,20 +278,20 @@ def design(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", exc
             X[f"{k}_lag1"] = df[k].shift(1)
         X = X.iloc[1:]
     y = df["__y"].loc[X.index].to_numpy(float)
-    rank_gate(X, NAMES)
+    rank_gate(X, _names())
     return {"panel": p, "X": X, "y": y, "keys": keys, "own": own, "out_factor": out_factor, "desc": desc,
-            "dimson": dimson}
+            "dimson": dimson, "restricted": restricted}
 
 
 def regress(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", exclude_cl: bool = True, ranges=None,
             base: Path | None = None, inst_base: Path | None = None, levels=None, use=None, av: str | None = None,
-            points: bool = True) -> dict:
+            points: bool = True, uni: bool = True) -> dict:
     """One instrument on the chosen factors (136; all seven when `use` is None), minus its own factor (119(4)).
     `av`: the regressor for the added-variable data (default: the largest |t|)."""
     d = design(key, window, freq, exclude_cl, ranges, base, inst_base, levels, use)
     p, X, y, keys, own, out_factor, desc, dimson = (d[k] for k in ("panel", "X", "y", "keys", "own", "out_factor",
                                                                     "desc", "dimson"))
-    names = NAMES
+    names = _names()
     fit = regression.ols_nw(y, X)
     sd = X.std(ddof=1)
     one = X.shape[1] == 1                                  # 136 A3: one regressor, no VIF ("—")
@@ -231,14 +302,16 @@ def regress(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", ex
         vif = None if one else fit["vifs"][c]
         # 140(4): the regressor's own one-factor slope on the model's rows (same-day for a Dimson row's factor;
         # none on the lag row), with its Newey–West t.
-        uni = None if c.endswith("_lag1") else regression.ols_nw(y, X[[c]])
+        # Decision 212: `uni=False` (book exposure and stress, which read the multi-factor betas only) skips the
+        # one-factor columns, so a book of 500 holdings does not fit 500 × k one-factor regressions.
+        one_fit = None if (c.endswith("_lag1") or not uni) else regression.ols_nw(y, X[[c]])
         rows.append({"factor": c, "name": names[c], "unit": UNIT[f["kind"]], "beta": float(fit["params"][c]),
                      "se_nw": float(fit["se_nw"][c]), "t": float(fit["t_nw"][c]), "factor_sd": float(sd[c]),
                      "std_beta": float(fit["params"][c] * sd[c]), "vif": vif, "factor_mean": float(X[c].mean()),
                      "vif_flag": bool(vif is not None and vif > VIF_FLAG), "lag": 1 if c.endswith("_lag1") else 0,
                      "symbol": _symbol(c),
-                     "beta_uni": None if uni is None else float(uni["params"][c]),
-                     "t_uni": None if uni is None else float(uni["t_nw"][c])})
+                     "beta_uni": None if one_fit is None else float(one_fit["params"][c]),
+                     "t_uni": None if one_fit is None else float(one_fit["t_nw"][c])})
     summed = []
     if dimson:
         for k in keys:
@@ -248,6 +321,8 @@ def regress(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", ex
             est = float(fit["params"][a] + fit["params"][b])
             summed.append({"factor": k, "name": names[k], "beta": est, "se_nw": se, "t": est / se if se else None})
     notes = [u["reason"] for u in p.unavailable]
+    if d.get("restricted"):
+        notes.append(d["restricted"])
     if out_factor:
         notes.append(SELF_NOTE.format(key=key, factor=fs.BY_KEY[out_factor]["name"]))
         notes.append(EXACT_NOTE.format(key=key, factor=fs.BY_KEY[out_factor]["name"]))
@@ -337,16 +412,17 @@ def latest_price(family: str, base: Path | None = None) -> tuple[Decimal, str]:
 
 
 def parse_rows(items: list[str] | None) -> list[dict]:
-    """`code:kind:side:size` (kind c = contracts, usd = USD notional), e.g. MES:c:long:2, ZN:usd:short:100000."""
+    """`code:kind:side:size` (kind c = contracts, usd = USD notional, sh = shares, 198(2)(2)), e.g. MES:c:long:2,
+    ZN:usd:short:100000, msft:sh:long:150."""
     rows = []
     for it in items or []:
         for part in [x for x in it.split(",") if x.strip()]:
             bits = part.strip().split(":")
             if len(bits) != 4:
-                raise ExposureError(f"hypothetical row {part!r}: code:kind:side:size (kind c or usd)")
+                raise ExposureError(f"hypothetical row {part!r}: code:kind:side:size (kind c, sh or usd)")
             code, kind, side, size = bits
-            if kind not in ("c", "usd") or side not in ("long", "short"):
-                raise ExposureError(f"hypothetical row {part!r}: kind c or usd, side long or short")
+            if kind not in ("c", "usd", "sh") or side not in ("long", "short"):
+                raise ExposureError(f"hypothetical row {part!r}: kind c, sh or usd, side long or short")
             try:
                 n = Decimal(size)
             except Exception:
@@ -354,6 +430,11 @@ def parse_rows(items: list[str] | None) -> list[dict]:
             if n <= 0:
                 raise ExposureError(f"hypothetical row {part!r}: size must be positive (the side gives the sign)")
             rows.append({"code": code, "kind": kind, "side": side, "size": n})
+    from . import scale_caps                                              # 210(2): a setting with a default
+    try:
+        scale_caps.holdings_check(len(rows))
+    except ValueError as exc:
+        raise ExposureError(str(exc)) from None
     return rows
 
 
@@ -363,7 +444,11 @@ def hypothetical(rows: list[dict], base: Path | None = None, inst_base: Path | N
     out, notionals = [], {}
     for r in rows:
         sign = 1 if r["side"] == "long" else -1
-        if r["kind"] == "c":
+        if r["kind"] == "sh":
+            row, key, notional = _shares_row(r, sign)
+        elif r["kind"] == "c" and r["code"].upper() not in fc.CONTRACTS:
+            row, key, notional = _import_contracts_row(r, sign)
+        elif r["kind"] == "c":
             try:
                 c = fc.contract(r["code"])
             except fc.UnknownRoot as exc:
@@ -380,6 +465,9 @@ def hypothetical(rows: list[dict], base: Path | None = None, inst_base: Path | N
         else:
             key = fc.family(r["code"]) if r["code"] in fc.MICRO or r["code"] in fc.ROOTS else r["code"]
             if key not in fc.ROOTS and key != "DXY":
+                if inst_base is None:
+                    from . import book_measures as bm           # 198(2)(1): a ticker or identifier names its series
+                    key = bm.resolve(key) or key
                 load_target(key, base, inst_base)                       # an imported instrument must exist
             notional = (sign * r["size"]).quantize(Decimal("0.01"))
             row = {"code": r["code"], "series": key, "side": r["side"], "notional_usd": float(notional),
@@ -387,6 +475,52 @@ def hypothetical(rows: list[dict], base: Path | None = None, inst_base: Path | N
         out.append(row)
         notionals[key] = notionals.get(key, 0.0) + float(notional)
     return {"rows": out, "notionals_usd": notionals, "label": HYP_LABEL}
+
+
+def _priced(r: dict, sign: int, key: str, units: Decimal, per_unit: Decimal, price: float, date: str,
+            extra: dict) -> tuple[dict, str, Decimal]:
+    from . import book_measures as bm
+    p = Decimal(repr(price))
+    notional = (sign * units * per_unit * p).quantize(Decimal("0.01"))
+    row = {"code": r["code"], "series": key, "side": r["side"], "price": str(p), "price_date": date,
+           "stale": bm.stale(date), "notional_usd": float(notional), "notional_text": str(notional), "note": "",
+           **extra}
+    if row["stale"]:
+        row["note"] = f"stale: the last stored close is {date} (more than {bm.STALE_DAYS} days old)"
+    return row, key, notional
+
+
+def _shares_row(r: dict, sign: int) -> tuple[dict, str, Decimal]:
+    """198(2)(2): shares × the series' last stored close; refused for a series holding returns only."""
+    from . import book_measures as bm
+    key = bm.resolve(r["code"])
+    if key is None or key in fc.ROOTS or key == "DXY":
+        raise ExposureError(f"{r['code']}: shares need an Equity Lab stock or an imported price series")
+    lc = bm.last_close(key)
+    if lc is None:
+        raise ExposureError(f"{r['code']}: {bm.RETURNS_ONLY}")
+    if r["size"] != r["size"].to_integral_value() and not bm.FRACTIONAL.get():
+        raise ExposureError(bm.WHOLE_SHARES.format(code=r["code"]))
+    return _priced(r, sign, key, r["size"], Decimal(1), lc[0], lc[1], {"shares": float(r["size"])})
+
+
+def _import_contracts_row(r: dict, sign: int) -> tuple[dict, str, Decimal]:
+    """198(2)(3): an imported futures series: contracts × the import's multiplier × its last close."""
+    from . import book_measures as bm
+    key = bm.resolve(r["code"])
+    if key is None:
+        raise ExposureError(f"{r['code']}: not a contract code (the contract table) or an imported futures series")
+    rec = bm._import_record(key) if key.startswith(sr.IMPORT_PREFIX) else None
+    if not rec or rec.get("type") != "futures" or not rec.get("multiplier"):
+        raise ExposureError(f"{r['code']}: contracts need a futures import with a multiplier; enter it in dollars "
+                            "(usd) or shares")
+    if r["size"] != r["size"].to_integral_value():
+        raise ExposureError(f"{r['code']}: contracts must be a whole number")
+    lc = bm.last_close(key)
+    if lc is None:
+        raise ExposureError(f"{r['code']}: {bm.RETURNS_ONLY}")
+    return _priced(r, sign, key, r["size"], Decimal(repr(float(rec["multiplier"]))), lc[0], lc[1],
+                   {"contracts": int(r["size"]), "multiplier": str(rec["multiplier"])})
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +568,7 @@ def book_exposure(notionals: dict[str, float], window: int = risk.DEFAULT_WINDOW
                   use=None) -> dict:
     if not notionals:
         return {"no_positions": NO_POSITIONS, "b": [], "split": None}
-    eff = {k: effective(k, window, freq, exclude_cl, ranges, base, inst_base, levels, use) for k in notionals}
+    eff, young = effective_book(notionals, window, freq, exclude_cl, ranges, base, inst_base, levels, use)
     p = fs.panel(window, freq, exclude_cl, ranges, base=base, levels=levels, use=use)
     keys = p.keys                                          # 132(4): the factors available for this window
     cov_f = p.data[keys].cov(ddof=1)
@@ -459,6 +593,7 @@ def book_exposure(notionals: dict[str, float], window: int = risk.DEFAULT_WINDOW
             "b": [{"factor": f, "name": fs.BY_KEY[f]["name"], "unit": B_UNIT[fs.BY_KEY[f]["kind"]],
                    "b_usd": float(col[i]), "b_var_usd": float(b[i])}
                   for i, f in enumerate(keys)], "unavailable": p.unavailable, "mappings_note": MAPPINGS_NOTE,
+            "young": young, "young_label": young_label(young),
             "split": {"factor_var_usd2": factor_var, "resid_var_usd2": resid, "total_var_usd2": total,
                       "factor_share": factor_var / total if total else None, "resid_share": resid / total if total else None,
                       "sigma_period_usd": math.sqrt(total), "sigma_annual_usd": math.sqrt(total * ann),
@@ -488,6 +623,41 @@ def holdings(hyp_items: list[str] | None = None, hyp_account: float | None = Non
             "book": risk.active_book(0), "prefill_label": None, "message": risk.NO_BOOK}
 
 
+LATE = "excluded from this window"
+
+
+def effective_book(notionals, window=risk.DEFAULT_WINDOW, freq="daily", exclude_cl=True, ranges=None, base=None,
+                   inst_base=None, levels=None, use=None) -> tuple[dict, list[dict]]:
+    """Each holding's exposure (`effective`); 202(3): a holding whose history starts after the window's start is fitted
+    on its own history to the window's end (the rule of episodes.model_exposure), and listed in `young`."""
+    eff, young = {}, []
+    end = None
+    for k in notionals:
+        try:
+            eff[k] = effective(k, window, freq, exclude_cl, ranges, base, inst_base, levels, use)
+        except ExposureError as exc:
+            if LATE not in str(exc):
+                raise
+            s = risk.load_series(k, base) if k in fc.ROOTS or k == "DXY" else load_target(k, base, inst_base)[0]
+            first = s.dropna().index.min().date()
+            if end is None:
+                p = fs.panel(window, freq, exclude_cl, ranges, base=base, levels=levels, use=use)
+                end = p.data.index.max().date() if len(p.data) else None
+            wk = risk.Window(days=None, start=first, end=end)
+            eff[k] = effective(k, wk, freq, exclude_cl, ranges, base, inst_base, levels, use)
+            young.append({"key": k, "first_date": first.isoformat()})
+    return eff, young
+
+
+def young_label(young: list[dict]) -> str:
+    """The risk fallback's label (198(4)(2)) for the holdings fitted on their own history; "" when none."""
+    if not young:
+        return ""
+    from . import episodes
+    return episodes.MODEL_BASED.format(model=fs.active().name,
+                                       holdings=", ".join(f"{y['key']} starts {y['first_date']}" for y in young))
+
+
 def effective(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", exclude_cl: bool = True,
               ranges=None, base: Path | None = None, inst_base: Path | None = None, levels=None, use=None) -> dict:
     """An instrument's exposure as book exposure and stress use it (120(1)): an instrument whose series is a factor's
@@ -503,7 +673,8 @@ def effective(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", 
         tilde_note = ""
         if len(chosen) > 1:
             try:
-                r = regress(key, window, freq, exclude_cl, ranges, base, inst_base, levels, use=chosen, points=False)
+                r = regress(key, window, freq, exclude_cl, ranges, base, inst_base, levels, use=chosen, points=False,
+                    uni=False)
                 tilde, tilde_t, tilde_crit = betas_of(r), t_of(r), t_crit(r)
             except ExposureError as exc:
                 # 138(7): no other chosen factor is available for this window: the own column only (the book's
@@ -517,7 +688,8 @@ def effective(key: str, window: int = risk.DEFAULT_WINDOW, freq: str = "daily", 
         return {"betas": {own: 1.0}, "resid_sd": 0.0, "exact": True, "r2": 1.0, "n": None, "excluded_factor": None,
                 "own": own, "tilde": tilde, "tilde_t": tilde_t, "tilde_crit": tilde_crit, "tilde_note": tilde_note,
                 "basis": EXACT_NOTE.format(key=key, factor=fs.BY_KEY[own]["name"]), "regression": r}
-    r = regress(key, window, freq, exclude_cl, ranges, base, inst_base, levels, use=chosen, points=False)
+    r = regress(key, window, freq, exclude_cl, ranges, base, inst_base, levels, use=chosen, points=False,
+                    uni=False)
     basis = f"regression on the factor set (R² {r['r2']:.3f}, N {r['n']})"
     if own:
         basis = OWN_NOT_IN_MODEL.format(key=key, factor=fs.BY_KEY[own]["name"]) + f" (R² {r['r2']:.3f}, N {r['n']})"

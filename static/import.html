@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import data · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/css/import.css">
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Import data</h1>
+        <p class="subtitle">Bring your own prices, returns or holdings. MacroLab shows what it read before anything is
+          saved; nothing is kept until you confirm.</p>
+      </div>
+    </header>
+
+    <section class="module" id="im-templates" aria-labelledby="im-templates-title">
+      <h2 class="module-title" id="im-templates-title">1. Start from a template</h2>
+      <p class="caption">Each template holds a few rows of invented example data. Replace them with your own.</p>
+      <div class="im-cards" id="im-template-cards"></div>
+    </section>
+
+    <section class="module" id="im-series" aria-labelledby="im-series-title">
+      <h2 class="module-title" id="im-series-title">2. Import a series (prices or returns)</h2>
+      <p class="caption">Any instrument, or a manager's or fund's returns. A file of up to 20 MB with a date column and a
+        column of prices or returns. Several files at once, or one long file with a ticker column (date, ticker and close,
+        or date, ticker and return), import many series in one go: up to 1,000.</p>
+      <div class="im-drop" id="im-series-drop" tabindex="0" role="button"
+           aria-label="Drop a CSV file of prices or returns here, or press Enter to choose a file">
+        Drop a CSV file here, or <span class="im-link">choose a file</span>
+      </div>
+      <input type="file" id="im-series-file" accept=".csv,.txt,text/csv" multiple hidden>
+      <p class="error" id="im-series-error" role="alert" hidden></p>
+      <div id="im-series-preview" hidden>
+        <h3 class="im-step">What MacroLab read <span class="caption" id="im-file-line"></span></h3>
+        <p class="note" id="im-needs" hidden></p>
+        <div class="im-form" id="im-form"></div>
+        <h3 class="im-step">Preview</h3>
+        <div id="im-stats"></div>
+        <div id="im-chart"></div>
+        <div class="im-rows" id="im-rows"></div>
+        <div id="im-refused"></div>
+        <div id="im-gaps"></div>
+        <div class="im-actions">
+          <button type="button" class="pin-btn" id="im-confirm">Confirm and save</button>
+          <button type="button" class="pin-btn" id="im-cancel">Cancel</button>
+          <span class="caption" id="im-confirm-note"></span>
+        </div>
+      </div>
+      <p class="note" id="im-series-done" aria-live="polite" hidden></p>
+      <!-- 210(4): many series at once, one summary table and one confirm for the lot -->
+      <div id="im-bulk" hidden>
+        <h3 class="im-step">Many series <span class="caption" id="im-bulk-line"></span></h3>
+        <p class="caption">Each row is read with the same rules as a single file. Untick a row to skip it; a row with a
+          warning can still be imported once you have checked it.</p>
+        <div class="matrix-scroll"><table class="im-table no-gloss" id="im-bulk-table"></table></div>
+        <div class="im-actions">
+          <button type="button" class="pin-btn" id="im-bulk-confirm">Import the ticked series</button>
+          <button type="button" class="pin-btn" id="im-bulk-cancel">Cancel</button>
+          <span class="caption" id="im-bulk-note" role="status"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 209(2), 210(4): the weekly futures export -->
+    <section class="module" id="im-futures" aria-labelledby="im-futures-title">
+      <h2 class="module-title" id="im-futures-title">Weekly futures export</h2>
+      <p class="caption">Portfolio Risk's futures prices come from files exported from TradingView each week, after
+        Friday's close: for each future one file back-adjusted (<code>ES_adj.csv</code>) and one not
+        (<code>ES_raw.csv</code>), plus <code>DXY.csv</code> (daily bars, settlement as close). Drop them all here;
+        MacroLab checks each against the stored prices before anything is written.</p>
+      <div class="im-drop" id="im-futures-drop" tabindex="0" role="button"
+           aria-label="Drop the week's futures files here, or press Enter to choose them">
+        Drop the week's futures files here, or <span class="im-link">choose them</span>
+      </div>
+      <input type="file" id="im-futures-file" accept=".csv,text/csv" multiple hidden>
+      <p class="error" id="im-futures-error" role="alert" hidden></p>
+      <div id="im-futures-preview" hidden>
+        <pre class="im-lines no-gloss" id="im-futures-lines"></pre>
+        <div class="im-actions">
+          <button type="button" class="pin-btn" id="im-futures-confirm">Import these files</button>
+          <button type="button" class="pin-btn" id="im-futures-cancel">Cancel</button>
+          <span class="caption" id="im-futures-note" role="status"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="module" id="im-books" aria-labelledby="im-books-title">
+      <h2 class="module-title" id="im-books-title">3. Import a holdings file</h2>
+      <p class="caption">Columns: identifier, quantity, unit (shares, contracts or usd), side (long or short). Each
+        identifier is matched to a series MacroLab holds.</p>
+      <div class="im-drop" id="im-book-drop" tabindex="0" role="button"
+           aria-label="Drop a holdings CSV file here, or press Enter to choose a file">
+        Drop a holdings file here, or <span class="im-link">choose a file</span>
+      </div>
+      <input type="file" id="im-book-file" accept=".csv,.txt,text/csv" hidden>
+      <p class="error" id="im-book-error" role="alert" hidden></p>
+      <div id="im-book-preview" hidden>
+        <div id="im-book-rows"></div>
+        <div class="im-form">
+          <label class="control"><span class="control-label">Book name</span>
+            <input type="text" id="im-book-name"></label>
+          <label class="control"><span class="control-label">Short identifier</span>
+            <input type="text" id="im-book-id"></label>
+        </div>
+        <div class="im-actions">
+          <button type="button" class="pin-btn" id="im-book-confirm">Save the book</button>
+          <button type="button" class="pin-btn" id="im-book-cancel">Cancel</button>
+          <button type="button" class="pin-btn" id="im-book-fetch" hidden>Fetch the unmatched tickers from Yahoo</button>
+          <span class="caption" id="im-book-fetch-note" role="status"></span>
+          <span class="caption" id="im-book-note"></span>
+        </div>
+      </div>
+      <p class="note" id="im-book-done" aria-live="polite" hidden></p>
+    </section>
+
+    <section class="module" id="im-list" aria-labelledby="im-list-title">
+      <h2 class="module-title" id="im-list-title">4. Imported data</h2>
+      <div id="im-list-series"></div>
+      <div id="im-list-books"></div>
+      <details class="disclosure" id="im-usable-wrap">
+        <summary>Every series MacroLab can use</summary>
+        <div id="im-usable"></div>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="/static/js/import.js"></script>
+</body>
+</html>

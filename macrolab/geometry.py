@@ -93,6 +93,9 @@ def compass(f1: str, f2: str, window: int = risk.DEFAULT_WINDOW, freq: str = "da
     (134(1)): the book's factor exposure is Book exposure's bars (134(2)); `holdings` and `denominator` are ignored."""
     model = fs.normalise_use(use)
     strip = f2 == NONE
+    from . import limits                                                  # 210(2): a setting with a default
+    if instruments is not None and len(instruments) > limits.get("geometry_instruments"):
+        raise ValueError(limits.message("geometry_instruments", len(instruments)))
     if not strip and len(model) < 2:
         # 136 A3: the 2D chart needs two chosen factors; a message, no chart
         return {"view": "compass", "title": TITLE, "f1": f1, "f2": f2, "strip": False, "points": [], "axes": [],
@@ -108,9 +111,14 @@ def compass(f1: str, f2: str, window: int = risk.DEFAULT_WINDOW, freq: str = "da
     sd = p.data[p.keys].std(ddof=1)
     points = []
     wanted = None if instruments is None else set(instruments)
+    held = set((holdings or {}).get("notionals_usd") or {})
     for s in ex.series_list(inst_base):
         key = s["key"]
         if wanted is not None and key not in wanted:
+            continue
+        # 202(2): by default the Equity Lab's stocks (and Manager Attribution's ETFs and funds, 202(4)) appear only when
+        # the book holds them: the 12 families, DXY and the imported instruments otherwise
+        if wanted is None and key not in held and (key.startswith("eq-") or s.get("instrument_type") in ("etf", "manager", "portfolio")):
             continue
         own = fs.FACTOR_SERIES.get(key)
         if own not in model:

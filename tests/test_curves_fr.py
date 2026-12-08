@@ -14,6 +14,7 @@ from macrolab import curves_basis as cb
 from macrolab import curves_fr as fr
 from macrolab import update as up
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 TENORS = (1, 10, 15, 2, 20, 25, 3, 30, 5, 7)              # the export's column order
 
@@ -104,6 +105,7 @@ def test_bootstrap_flat_in_flat_out_and_methodology():
     assert m["status"] == "approximate" and m["label"].startswith("approximate: par-treated")
 
 
+@nd.needs(".git", ".gitignore")
 def test_france_curve_is_git_ignored_and_italy_has_no_curve_card():
     r = subprocess.run(["git", "check-ignore", "-q", "data/curves/fr.csv"], cwd=PROJECT_ROOT)
     assert r.returncode == 0

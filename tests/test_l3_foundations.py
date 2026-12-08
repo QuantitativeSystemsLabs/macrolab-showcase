@@ -232,7 +232,7 @@ def test_l3_modules_open_no_other_labs_data(module):
 
 
 # ---------------------------------------------------------------------------
-# Local only: Anvith's 25 exports (git-ignored; skipped where absent, which includes the runner)
+# Local only: the user's 25 exports (git-ignored; skipped where absent, which includes the runner)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(not all((fi.RAW_DIR / f"{r}_{k}.csv").exists() for r in fc.ROOTS for k in ("adj", "raw"))

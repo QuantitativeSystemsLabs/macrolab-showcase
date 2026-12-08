@@ -1,0 +1,24 @@
+/* Decision 203: the Portfolio Construction Lab. */
+.pf-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.pf-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .pf-cols { grid-template-columns: 1fr; } }
+.pf-h3 { font-size: 15px; margin: 14px 0 6px; }
+.pf-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--rule, #ddd6cf); padding: 6px; margin-top: 6px; }
+.pf-list .pf-group { font-size: 12px; color: var(--muted); margin: 8px 0 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+.pf-list label { display: block; font-size: 13.5px; padding: 1px 0; }
+.pf-settings { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 10px 0; align-items: center; }
+.pf-settings input[type=number] { width: 7em; }
+.pf-table { border-collapse: collapse; font-size: 13.5px; }
+.pf-table th, .pf-table td { padding: 3px 8px; border-bottom: 1px solid var(--rule, #e6e0da); text-align: left; }
+.pf-table .num, .pf-table td.num { text-align: right; font-family: var(--mono, monospace); }
+.pf-table input[type=number] { width: 6em; }
+.pf-kv th { font-weight: normal; color: var(--ink); }
+.pf-chart { width: 100%; max-width: 640px; height: auto; background: #fff; border: 1px solid var(--rule, #e6e0da); }
+.pf-chart-wrap { position: relative; max-width: 640px; }
+.pf-hover { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--rule, #ddd6cf); padding: 6px 8px;
+  font-size: 13px; box-shadow: 0 2px 6px rgba(0,0,0,0.12); pointer-events: none; max-width: 340px; }
+.pf-hover th { font-weight: normal; text-align: left; padding: 1px 10px 1px 0; }
+.pf-hover td { text-align: right; font-family: var(--mono, monospace); padding: 1px 0; }
+.pf-card-head { font-family: var(--mono, monospace); margin-bottom: 3px; }
+.pf-scroll { overflow-x: auto; max-width: 100%; }
+.pf-sentence { max-width: 75ch; }

@@ -1,7 +1,7 @@
 """Forex Factory actual values from the calendar page (decisions 109(1)-(2), 110).
 
 The weekly export has no actual values (decision 58). The calendar page (https://www.forexfactory.com/calendar, read for
-Anvith's personal use, decision 109(1)) carries them in a script block, `window.calendarComponentStates[1] = { days:
+the user's personal use, decision 109(1)) carries them in a script block, `window.calendarComponentStates[1] = { days:
 [ ... ] }`, whose `days` array is JSON. This module parses that block, joins its events to the stored export events,
 stores the actuals (git-ignored), and holds the one read function every trigger uses.
 

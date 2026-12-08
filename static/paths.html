@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Path Simulator · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/portfolio.css">
+  <link rel="stylesheet" href="/static/css/paths.css">
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Path Simulator</h1>
+        <p class="subtitle">Simulate thousands of account paths from a series MacroLab holds, a saved portfolio or a
+          distribution you state, and see the range of outcomes: where the account is likely to be, how deep its
+          drawdowns run, and how often it ends below its start or falls past a level you name.</p>
+      </div>
+    </header>
+
+    <section class="module" id="pa-builder" aria-labelledby="pa-builder-title">
+      <h2 class="module-title" id="pa-builder-title">1. Source and settings</h2>
+      <p class="pf-row" role="radiogroup" aria-label="Source">
+        <label><input type="radio" name="pa-source" value="series" checked> A stored series or saved portfolio</label>
+        <label><input type="radio" name="pa-source" value="stated"> A stated distribution</label>
+      </p>
+      <div id="pa-series-box">
+        <!-- 210(1): the shared picker, single choice -->
+        <div id="pa-picker"></div>
+        <p class="caption no-gloss">Chosen: <strong id="pa-chosen">none</strong></p>
+        <div class="pf-settings"><label>Block length, rows (b) <input type="number" id="pa-block" min="1" step="1"
+          placeholder="21 daily, 3 monthly"></label></div>
+      </div>
+      <div id="pa-stated-box" hidden>
+        <div class="pf-settings">
+          <label>Annual excess mean (%) <input type="number" id="pa-mu" step="0.5"></label>
+          <label>Annual volatility (%) <input type="number" id="pa-sigma" min="0" step="0.5"></label>
+          <label>Frequency <select id="pa-freq"><option value="daily">Daily</option><option value="monthly">Monthly</option></select></label>
+          <label>Tails <select id="pa-tails"><option value="normal">Normal</option><option value="t">Student-t</option></select></label>
+          <label id="pa-nu-wrap">Degrees of freedom <input type="number" id="pa-nu" min="2.1" step="0.5"></label>
+        </div>
+      </div>
+      <div class="pf-settings">
+        <label>T-bill rate added back (% a year) <input type="number" id="pa-rf" step="0.05"></label>
+        <label>Leverage <input type="number" id="pa-leverage" min="0.1" max="10" step="0.1"></label>
+        <label>Paths <input type="number" id="pa-paths" min="1" max="100000" step="1000"></label>
+        <label>Horizon (years) <input type="number" id="pa-years" min="0.1" max="30" step="0.5"></label>
+      </div>
+      <div class="pf-settings">
+        <label>Starting account <input type="number" id="pa-start" min="1" step="1"></label>
+        <label>Drawdown level X (%) <input type="number" id="pa-dd" min="1" max="99" step="1"></label>
+        <label>Ruin level Y (% of the start) <input type="number" id="pa-ruin" min="1" max="99" step="1"></label>
+        <label>Seed <input type="number" id="pa-seed" step="1"></label>
+      </div>
+      <p class="pf-row"><button type="button" class="pin-btn" id="pa-run">Simulate</button>
+        <span class="caption" id="pa-msg" role="status"></span></p>
+      <p class="error" id="pa-error" role="alert" hidden></p>
+    </section>
+
+    <section class="module" id="pa-results" aria-labelledby="pa-results-title" hidden>
+      <h2 class="module-title" id="pa-results-title">2. Results</h2>
+      <p class="caption no-gloss" id="pa-basis"></p>
+      <div id="pa-warnings"></div>
+      <h3 class="pf-h3">The account through time</h3>
+      <svg id="pa-fan" class="pf-chart" viewBox="0 0 640 260" role="img" aria-label="Fan chart of the account"></svg>
+      <p class="caption">Shaded: the 5th to 95th percentile and (darker) the 25th to 75th; line: the median; thin lines:
+        three of the simulated paths. Axis: <span id="pa-fan-axis"></span></p>
+      <div class="pf-cols">
+        <div><h3 class="pf-h3">Account at the horizon</h3>
+          <svg id="pa-hist-terminal" class="pf-chart" viewBox="0 0 320 160" role="img" aria-label="Distribution of the account at the horizon"></svg>
+          <p class="caption" id="pa-hist-terminal-cap"></p></div>
+        <div><h3 class="pf-h3">Maximum drawdown</h3>
+          <svg id="pa-hist-maxdd" class="pf-chart" viewBox="0 0 320 160" role="img" aria-label="Distribution of the maximum drawdown"></svg>
+          <p class="caption" id="pa-hist-maxdd-cap"></p></div>
+      </div>
+      <h3 class="pf-h3">How often</h3>
+      <table class="pf-table" id="pa-probs"><thead><tr><th>Event</th><th class="num">Probability</th>
+        <th class="num">Monte Carlo standard error</th><th class="num">Paths</th></tr></thead><tbody></tbody></table>
+      <h3 class="pf-h3">Medians beside the history</h3>
+      <table class="pf-table" id="pa-medians"><thead><tr><th>Measure</th><th class="num">Simulated median</th>
+        <th class="num">The series' own history</th></tr></thead><tbody></tbody></table>
+      <p class="caption" id="pa-history-note"></p>
+      <details class="fx-method pf-method" id="pa-method"><summary>Method and notes</summary>
+        <div class="pf-tex" data-tex="W_t = W_{t-1}\,\big(1 + r_f + L\,x_t\big)"></div>
+        <div class="pf-tex" data-tex="x_t = \frac{\mu}{P} + \frac{\sigma}{\sqrt{P}}\sqrt{\frac{\nu - 2}{\nu}}\;z_t"></div>
+        <div class="pf-tex" data-tex="s = \sqrt{\frac{p\,(1 - p)}{N}}"></div>
+        <div id="pa-notes"></div></details>
+    </section>
+  </main>
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/paths.js"></script>
+</body>
+</html>

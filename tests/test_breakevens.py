@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from macrolab import curves as cv
 from macrolab import curves_real as cr
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 client = TestClient(app)
 
@@ -25,6 +26,7 @@ def stored_row(code: str, day: str) -> dict[str, str]:
 # US par breakevens, hand-checked from the stored files
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/us_real.csv")
 def test_us_10y_breakeven_by_hand():
     # A final date (decision 111(2)): a recent day's inputs can be revised by Treasury.
     n, r = stored_row("us", "2019-11-20"), stored_row("us_real", "2019-11-20")
@@ -36,6 +38,7 @@ def test_us_10y_breakeven_by_hand():
     assert b["inputs"]["10Y"] == {"nominal": [1.73], "real": [0.13]}
 
 
+@nd.needs("data/curves/us.csv", "data/curves/us_real.csv")
 def test_us_breakeven_needs_both_inputs():
     b = cr.breakevens("us", ["10Y", "30Y"], dt.date(2008, 10, 1), dt.date(2008, 10, 1))
     assert b["series"]["10Y"] == [pytest.approx(3.77 - 2.26)] and b["series"]["30Y"] == [None]   # real 30Y starts 2010
@@ -51,6 +54,7 @@ def test_us_breakeven_needs_both_inputs():
                 assert v == pytest.approx(n - r)
 
 
+@nd.needs("data/curves/us.csv", "data/curves/us_real.csv")
 def test_us_breakeven_label_and_caveat():
     b = cr.breakevens("us", ["5Y"], dt.date(2026, 11, 2), dt.date(2026, 11, 6))
     assert b["label"] == "par-yield breakeven, not zero-coupon"
@@ -62,6 +66,7 @@ def test_us_breakeven_label_and_caveat():
 # UK RPI implied inflation, as published
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/uk_inflation.csv")
 def test_uk_values_equal_the_stored_inflation_curve():
     row = stored_row("uk_inflation", "2026-11-19")
     b = cr.breakevens("uk", ["5Y", "10Y", "20Y", "30Y"], dt.date(2026, 11, 19), dt.date(2026, 11, 19))
@@ -78,6 +83,7 @@ def test_uk_values_equal_the_stored_inflation_curve():
 # API shapes, nearest-earlier flags, date bounds
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/us_real.csv", "data/curves/uk_inflation.csv")
 def test_breakevens_api():
     j = client.get("/api/curves/breakevens?country=us&tenors=5,10&from=2026-11-02&to=2026-11-06").json()
     assert j["tenors"] == ["5Y", "10Y"] and set(j) >= {"dates", "series", "bp", "inputs", "label", "basis", "source",
@@ -90,6 +96,7 @@ def test_breakevens_api():
     assert client.get("/api/curves/breakevens?country=us&from=soon").status_code == 400
 
 
+@nd.needs("data/curves/us.csv", "data/curves/us_real.csv", "data/curves/uk.csv", "data/curves/uk_real.csv", "data/curves/uk_inflation.csv")
 def test_real_api_and_page_date_table():
     j = client.get("/api/curves/real/us?date=2008-10-01").json()
     assert (j["date"], j["moved"], j["label"]) == ("2008-10-01", False, "real (par, TIPS)")
@@ -107,6 +114,7 @@ def test_real_api_and_page_date_table():
     assert client.get("/api/curves/real/us?date=bad").status_code == 400
 
 
+@nd.needs("data/curves/uk.csv", "data/curves/uk_real.csv", "data/curves/uk_inflation.csv")
 def test_uk_inflation_points_match_nominal_minus_real_on_a_date():
     j = client.get("/api/curves/real/uk?date=2026-11-19").json()
     infl = {p["label"]: p["value"] for p in j["inflation_points"]}

@@ -1,6 +1,6 @@
 """Decision 158 (Phase C): AQR's "Time Series Momentum: Factors, Monthly" workbook, imported by hand for personal analysis.
 
-The workbook is downloaded by Anvith into `sources/private/raw/aqr/` (git-ignored). `import-aqr-tsmom --from-dir` parses
+The workbook is downloaded by the user into `sources/private/raw/aqr/` (git-ignored). `import-aqr-tsmom --from-dir` parses
 it, with no network request, into `data/factors/aqr_tsmom.csv` and `aqr_tsmom.meta.json` (both git-ignored; never
 committed, copied elsewhere or sent anywhere: AQR's Terms of Use bar reproducing or distributing the information).
 

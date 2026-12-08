@@ -196,20 +196,20 @@ def build() -> dict[str, Any]:
               four["periods_per_year"], 5, note="tests/fixtures/hand_examples.json; too short for autocorrelations"),
         _case("hand_two_spells", spells["returns"], [0.0] * len(spells["returns"]), 12, 5,
               dates=spells["dates"], note="two underwater spells with calendar days"),
-        _from_tearsheet("militia_monthly", "militia-fixture", "monthly", "full"),
+        _from_tearsheet("manager_monthly", "synthetic-manager", "monthly", "full"),   # decision 199(3)
         _from_tearsheet("aqmix_daily_latest", "aqmix", "daily", "latest"),
         _from_tearsheet("aqmix_daily_full", "aqmix", "daily", "full"),
         _from_tearsheet("aqmix_monthly", "aqmix", "monthly", "full"),
         _from_tearsheet("dbmf_daily_latest", "dbmf", "daily", "latest"),
         _from_tearsheet("kmlm_monthly", "kmlm", "monthly", "full"),
         # decision 92(4): chosen periods, applied by the server before anything is computed
-        _from_tearsheet("militia_monthly_window", "militia-fixture", "monthly", "full", "2022-01", "2023-12"),
+        _from_tearsheet("manager_monthly_window", "synthetic-manager", "monthly", "full", "2022-01", "2023-12"),
         _from_tearsheet("aqmix_daily_window", "aqmix", "daily", "full", "2024-01-02", "2024-03-28"),
         _from_tearsheet("aqmix_monthly_window", "aqmix", "monthly", "full", "2015-07", "2016-06"),
     ]
-    edited = json.loads(json.dumps(cases[2]["input"]))
+    edited = json.loads(json.dumps(next(c for c in cases if c["name"] == "manager_monthly")["input"]))
     edited["r"][10] = -0.04  # a −4% month injected, as a cell edit would
-    cases.append(_with_expected("militia_monthly_edited", "December 2021 replaced by −4%", edited))
+    cases.append(_with_expected("manager_monthly_edited", "December 2021 replaced by −4%", edited))
     # Returns sitting exactly on histogram bin edges, where value / width rounds just below the
     # integer (e.g. −0.07 / 0.01 = −7.000000000000001): both languages must snap them up (rule 6).
     edges = [-0.07, -0.14, 0.15, 0.03, -0.03, 0.0299, -0.0001, 0.05, 0.10, -0.02, 0.07, 0.0]
@@ -260,15 +260,15 @@ def _months(first: str, n: int) -> list[str]:
 def rolling_build() -> dict[str, Any]:
     """Static inputs only (no file under data/ is read, so the fixture never moves with a refresh)."""
     rng = np.random.default_rng(181)
-    mil = sr.load("militia-fixture")
+    mgr = sr.load("synthetic-manager")                 # decision 199(3)
     cases = [
         {"name": "thirteen_months", "months": _months("2024-01", 13),
          "r": [0.01, -0.02, 0.03, 0.0, 0.015, -0.005, 0.02, 0.01, -0.01, 0.005, 0.0, 0.025, -0.03]},
         {"name": "gap_inside", "months": _months("2020-01", 30),
          "r": [None if k == 14 else float(v) for k, v in enumerate(rng.normal(0.005, 0.03, 30))]},
         {"name": "even_n", "months": _months("2019-01", 15), "r": [float(v) for v in rng.normal(0.0, 0.02, 15)]},
-        {"name": "militia_fixture", "months": [row["date"][:7] for row in mil["returns"]],
-         "r": [float(row["r"]) for row in mil["returns"]], "estimated": ["2026-10"]},
+        {"name": "manager_monthly", "months": [row["date"][:7] for row in mgr["returns"]],
+         "r": [float(row["r"]) for row in mgr["returns"]], "estimated": ["2026-10"]},
         {"name": "estimated_inside", "months": _months("2018-01", 30), "estimated": ["2019-03", "2019-04"],
          "r": [float(v) for v in rng.normal(0.004, 0.02, 30)]},
         {"name": "long_random", "months": _months("2001-07", 240), "r": [float(v) for v in rng.normal(0.006, 0.04, 240)]},

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from macrolab.app import app
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 # Decision 124(2): how this file stays revision-proof against publishers' revisions.
 REVISION_WINDOW = "the page's numbers are compared with the same API answer, never with a fixed value"
 
@@ -30,6 +31,7 @@ def test_links_use_defaults_not_local_storage():
     assert "export const isLink" in read("js/url_state.js")
 
 
+@nd.needs("CLAUDE.md", "docs/MacroLab_BUILD_SPEC.md")
 def test_working_rule_recorded():
     rule = "never `git stash` (or otherwise set aside) uncommitted"
     assert rule in (PROJECT_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
@@ -54,6 +56,7 @@ def test_panel_wiring():
 @pytest.mark.skipif(NODE is None, reason="Node.js not on PATH")
 @pytest.mark.parametrize("country, date", [("us", "2026-11-20"), ("us", "2023-06-13"), ("jp", "2026-11-20"), ("de", "2023-06-13")])
 def test_panel_values_equal_the_macro_panel(tmp_path, country, date):
+    nd.require(f"data/macro/{country}/", "data/policy/")                       # decision 214(1)
     panel = client.get(f"/api/curves/macro/{country}?date={date}").json()
     src = tmp_path / "panel.json"
     src.write_text(json.dumps(panel), encoding="utf-8")

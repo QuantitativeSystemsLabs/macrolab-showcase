@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from macrolab import curves_slopes as cs
 from macrolab.app import app
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 client = TestClient(app)
 
@@ -20,6 +21,7 @@ def get(country, pair, basis, pairs):
     return r.json()
 
 
+@nd.needs("data/curves/us.csv")
 def test_us_native_2s10s_by_hand():
     # data/curves/us.csv: 2025-11-20 2Y 3.55 10Y 4.10; 2026-08-20 2Y 4.19 10Y 4.69
     r = get("us", "2s10s", "native", "2025-11-20:2026-08-20")["rows"][0]
@@ -31,6 +33,7 @@ def test_us_native_2s10s_by_hand():
     assert "within ±15.5 bp" in r["rule"]
 
 
+@nd.needs("data/curves/us.csv")
 def test_us_native_5s30s_by_hand():
     # Final dates (decision 124(2)(b): outside the curves' 40-business-day revision window):
     # 2022-08-19 5Y 3.11 30Y 3.22; 2022-11-18 5Y 3.99 30Y 3.92: Δ5Y +88, Δ30Y +70, Δslope −18; W 65, d 9.0
@@ -39,6 +42,7 @@ def test_us_native_5s30s_by_hand():
     assert (r["w"], r["d_bp"], r["label"]) == (65, 9.0, "bear flattener")
 
 
+@nd.needs("data/curves/uk.csv")
 def test_uk_comparison_2s10s_by_hand():
     # data/curves/uk.csv (continuously compounded spot), final dates (decision 124(2)(b): outside the Bank of England's
     # 65-business-day archive window): 2023-05-19 2Y 4.125978269 10Y 3.968042918; 2023-08-18 2Y 5.127419507
@@ -55,6 +59,7 @@ def test_uk_comparison_2s10s_by_hand():
     assert "comparison" in j["basis_label"]
 
 
+@nd.needs("data/curves/de.csv")
 def test_de_native_5s30s_and_flat_leg():
     # data/curves/de.csv, final dates (decision 124(2)(b)): 2017-07-25 5Y −0.24 30Y 1.38; 2018-01-31 5Y 0.03 30Y 1.38
     # (a flat long leg counts with the side that moved: bear flattener, decision 67(2))
@@ -70,6 +75,7 @@ def test_w_and_d_for_a_week_a_month_a_year(t0, t1, w, d):
     assert cs.dead_band(w) == d
 
 
+@nd.needs("data/curves/us.csv", "data/curves/uk.csv")
 def test_missing_tenor_and_nearest_earlier_date():
     # The UK grid ran to 25 years until 2016: no 30-year on 2010-05-20, so nulls and no label
     r = get("uk", "5s30s", "native", "2010-05-20:2026-11-20")["rows"][0]
@@ -80,6 +86,7 @@ def test_missing_tenor_and_nearest_earlier_date():
     assert r2["to"] == "2026-11-20" and r2["to_moved"] is True and r2["requested_to"] == "2026-11-22"
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_3m10y_only_where_a_3_month_tenor_is_published():
     got = {c: get(c, "3m10y", "native", "")["pair_available"] for c in cs.stored_countries()}
     assert got == {"us": True, "uk": False, "de": False, "jp": False,

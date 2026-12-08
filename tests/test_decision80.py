@@ -1,4 +1,4 @@
-"""Decision 80: the Beelink's refresh fallback (80(1)) and Milestone 7 step M7-1, the synthetic archetypes (module D,
+"""Decision 80: the primary machine's refresh fallback (80(1)) and Milestone 7 step M7-1, the synthetic archetypes (module D,
 Section 8 D). Nothing calls the real `gh`; nothing is downloaded; synthetic files go to temporary folders."""
 
 import datetime as dt
@@ -13,19 +13,22 @@ from fastapi.testclient import TestClient
 from macrolab import cli, fallback as fb, series as sr, synthetic as syn, tearsheet as ts
 from macrolab import regression as rg
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 UTC = dt.timezone.utc
-BEELINK = {"COMPUTERNAME": "LABORATORY"}
+PRIMARY = {"COMPUTERNAME": "PRIMARY-PC", "MACROLAB_PRIMARY_MACHINE": "PRIMARY-PC"}
 
 
 # ---------------------------------------------------------------------------
 # 80(1): the fallback
 # ---------------------------------------------------------------------------
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_slots_come_from_the_workflow_crons():
     assert fb.slots() == [(12, 41), (23, 41)]
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_due_slot():
     t = lambda h, m, d=23: dt.datetime(2026, 11, d, h, m, tzinfo=UTC)
     assert fb.due_slot(t(14, 11), fb.slots()) == t(12, 41)               # exactly 90 minutes after
@@ -49,12 +52,13 @@ class Gh:
         return subprocess.CompletedProcess(args, 0, out, "")
 
 
-def run_check(tmp_path, gh, now=dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC), environ=BEELINK):
+def run_check(tmp_path, gh, now=dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC), environ=PRIMARY):
     events = []
     ev = fb.check(now, environ=environ, gh=gh, log_dir=tmp_path / "logs", log=events.append)
     return ev, events
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_run_present_dispatches_nothing(tmp_path):
     gh = Gh(runs=[{"createdAt": "2026-11-23T13:45:49Z", "event": "workflow_dispatch",   # 81(1): a normal run
                    "displayTitle": "Data refresh (normal)"},
@@ -64,6 +68,7 @@ def test_run_present_dispatches_nothing(tmp_path):
     assert not any(c[:2] == ["workflow", "run"] for c in gh.calls) and len(events) == 1
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_run_missing_dispatches_once_per_slot(tmp_path):
     gh = Gh(runs=[{"createdAt": "2026-11-23T03:58:59Z", "event": "schedule"}])
     ev, _ = run_check(tmp_path, gh)
@@ -77,14 +82,14 @@ def test_run_missing_dispatches_once_per_slot(tmp_path):
                    "reason": "already dispatched for this slot"} and gh2.calls == []
 
 
-def test_too_early_and_not_the_beelink(tmp_path):
+def test_too_early_and_not_the_primary_machine(tmp_path):
     gh = Gh()
-    ev, _ = run_check(tmp_path, gh, environ={"COMPUTERNAME": "SURFACE-PRO"})
-    assert ev["dispatched"] is False and "not the Beelink" in ev["reason"] and gh.calls == []
+    ev, _ = run_check(tmp_path, gh, environ={"COMPUTERNAME": "OTHER-PC", "MACROLAB_PRIMARY_MACHINE": "PRIMARY-PC"})
+    assert ev["dispatched"] is False and "not the primary machine" in ev["reason"] and gh.calls == []
     ev, _ = run_check(tmp_path, gh, environ={})
-    assert "not the Beelink" in ev["reason"] and gh.calls == []
+    assert "not the primary machine" in ev["reason"] and gh.calls == []
     early = Gh()
-    ev = fb.check(dt.datetime(2026, 11, 23, 1, 0, tzinfo=UTC), environ=BEELINK, gh=early, log_dir=tmp_path / "l",
+    ev = fb.check(dt.datetime(2026, 11, 23, 1, 0, tzinfo=UTC), environ=PRIMARY, gh=early, log_dir=tmp_path / "l",
                   log=lambda e: None, workflow=_one_cron(tmp_path, "41 23"))
     assert ev["reason"].startswith("too early") and early.calls == []
 
@@ -95,6 +100,7 @@ def _one_cron(tmp_path, cron):
     return p
 
 
+@nd.needs(".github/workflows/refresh.yml")
 @pytest.mark.parametrize("gh", [Gh(fail="run"), Gh(raise_on="run"), Gh(fail="workflow")])
 def test_gh_failing_does_nothing_else(tmp_path, gh):
     ev, events = run_check(tmp_path, gh)

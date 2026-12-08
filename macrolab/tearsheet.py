@@ -42,8 +42,8 @@ VEHICLE_LABEL = {
     "etf": "ETF (exchange-traded fund)",
     "hedge_fund": "Hedge fund",
     "listed_feeder": "Listed feeder",
-    "fixture": "Design fixture",
     "synthetic": "SYNTHETIC series (module D; not a fund)",
+    "imported": "Imported series (the user's own file)",
     "index": "Index (CRSP via Kenneth R. French's Data Library; not a fund)",
     "stock": "Stock (TradingView export; not a fund)",
 }
@@ -116,7 +116,10 @@ def _risk_free(slug: str, dates, frequency: str, factors_dir) -> np.ndarray:
         if frequency == "daily":
             return french.load("ff3_daily", factors_dir)["rf"].reindex(pd.DatetimeIndex(dates)).to_numpy(dtype=float)
         return french.monthly_values("ff3_monthly", "rf", dates, factors_dir)[0]
-    return fx.risk_free_for(dates, frequency, factors_dir)
+    try:
+        return fx.risk_free_for(dates, frequency, factors_dir)
+    except fx.RiskFreeMissing as exc:                           # decision 212: refused in words, never a 500
+        raise TearsheetError(str(exc)) from None
 
 
 def series_list(series_dir: Path = sr.SERIES_DIR, synthetic: bool = False) -> list[dict[str, Any]]:
@@ -690,6 +693,8 @@ def tearsheet(slug: str, view: str | None = None, window: str = "latest",
         "source_decimals": s.get("source_decimals"),
         # decision 84(7): the source's printed YTD per year, for the matrix total's tooltip
         "printed_ytd": s.get("printed_ytd"),
+        # decision 206(1): a saved portfolio's revealed holdout {from, to, revealed_utc}, shaded on the growth chart
+        "holdout": s.get("holdout"),
         # decision 82(8): the regression lab's Dimson default for this series
         "dimson_default": s["provenance"] != "synthetic",
         # decision 81(5): for synthetic series the regression lab also offers the series' own market path

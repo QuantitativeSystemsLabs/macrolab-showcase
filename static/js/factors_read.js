@@ -111,7 +111,7 @@ export function bookExposure(j) {
   const part = (share) => (finite(share) && finite(s.sigma_annual_usd) ? usd(s.sigma_annual_usd * Math.sqrt(Math.max(0, share))) : "—");
   const split = finite(s.factor_share) ? [
     ["Factor part", pct(s.factor_share, 1), part(s.factor_share)],
-    ["Residual part", pct(s.resid_share, 1), part(s.resid_share)],
+    ["Specific (stock-specific) part", pct(s.resid_share, 1), part(s.resid_share)],
   ] : [];
   return { rows, worked: worked || "Every exposure rounds to $0.", split,
     total: ["Book volatility (USD a year)", usd(s.sigma_annual_usd)] };
@@ -210,11 +210,18 @@ export const status = {
     return `${n} row${n === 1 ? "" : "s"} (hypothetical)`;
   },
   risk(j) {
+    if (j && !j.risk && j.model_based && finite(j.model_based.sigma_annual_usd)) {
+      return `Book volatility ${usd(j.model_based.sigma_annual_usd)} a year (model-based)`;      // 198(4)(2)
+    }
     if (!j || !j.risk) return j && j.book ? "no book risk" : "no book loaded";
     return `Book volatility ${usd(j.risk.sigma_annual_usd)} a year (hypothetical)`;
   },
   var(j, book) {
     // 151(7)(g): "no book loaded" when no book is active.
+    if (j && !j.var && j.model_based && Array.isArray(j.model_based.var_rows)) {
+      const r = j.model_based.var_rows.find((x) => x.alpha === 0.99 && x.horizon !== "10-day");
+      return r ? `99% one-period VaR ${usd(r.var_usd)} (model-based)` : "model-based";       // 198(4)(2)
+    }
     if (!j || !j.var) return book && book.kind === "none" ? "no book loaded" : "not available";
     const r = (j.var.rows || []).find((x) => x.method === "historical" && x.alpha === 0.99 && x.horizon !== "10-day");
     return r ? `99% one-period historical VaR ${usd(r.var_usd)}${book && book.kind === "hypothetical" ? " (hypothetical)" : ""}` : "computed";

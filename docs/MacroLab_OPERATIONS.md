@@ -6,6 +6,9 @@
   `powershell -ExecutionPolicy Bypass -File tools\install_shortcuts.ps1`. It creates a "MacroLab" shortcut on the
   Desktop and in the Start Menu (re-running replaces them). To pin it, right-click the Start Menu entry and choose
   "Pin to taskbar".
+- **The demo shortcut** ("MacroLab Demo", decision 195(1)) serves the tag's own checkout `..\macrolab-demo` at
+  `v1.0-demo-freeze`, so later work on `main` never reaches it; refresh the demo by moving that checkout to a newer tag
+  (`git -C ..\macrolab-demo checkout --detach <tag>`) and copying a new snapshot into `..\macrolab-demo\demo\`.
 - **What the shortcut does** (`tools/launch_macrolab.pyw`, no console window): if MacroLab already answers on port
   8000 it just opens the window; if not, it starts the server in the background, waits up to 30 seconds and then opens
   MacroLab in Brave's app mode (its own window, without tabs or a bookmarks bar). If another program answers on port
@@ -218,9 +221,118 @@ schtasks /Delete /TN "MacroLab\Update" /F
   has one), then tomorrow's, at most 6, in the calendar's saved currencies; `/curves?date=YYYY-MM-DD#macro-panel-uk`
   opens the page on a date and panel.
 
+## Imported data (decision 197)
+
+The Import data page, `/import` (full version only), takes a CSV of prices or returns, or a holdings file, previews it
+and writes nothing until Confirm. The store is local and git-ignored, under `MACROLAB_DATA_DIR` like every other store:
+
+| Path | What |
+|---|---|
+| `data/imports/series/im-<id>.json` | one imported series: the settings used, the file's name and SHA-256, the dates and decimal returns, gaps and refused-row count |
+| `data/imports/series/im-<id>.bars.csv` | date, close and volume, when the file had prices and volume (the Equity Lab's liquidity line) |
+| `data/imports/books/<id>.json` | one named book from a holdings file, each row matched to a series or listed as unmatched |
+
+An imported series is used through adapters, never copied: Manager Attribution reads it as a series with slug
+`im-<id>` (group "Imported"); Portfolio Risk takes a daily one as an instrument (key `im-<id>`, also accepted in the
+hypothetical book's rows); the Equity Lab lists a daily stock whose identifier is its ticker. `macrolab/usable.py`
+lists every usable series, built-in or imported. A saved book opens in Portfolio Risk by name, `/factors?book=<id>`
+(or the book picker in the model bar): its rows are matched again when it opens, and every unit opens (usd as typed;
+contracts at the contract's multiplier, or an imported futures series' multiplier and last close; shares at the
+series' last stored close, stale after 7 days). Rows that no longer match are listed with links to import them.
+Editing a named book's rows on the page makes them hypothetical rows. Every price import keeps its closes in
+`im-<id>.bars.csv` (volume empty where the file had none) so its shares can be priced (decision 198).
+
+The routes (`/api/import/...`) are local only; every one that reads a file or writes needs the Host header exactly
+`127.0.0.1:<port>`, and in the demo they answer 403. `MACROLAB_IMPORT_DIR` moves the store on its own (the browser test
+uses it).
+
+The command line keeps `import-instrument` for Portfolio Risk's own instrument store (`data/instruments/`); it reads its
+file with the import page's parser (`imports.parse_table`, strict: the first refused row refuses the file):
+
+    python -m macrolab.cli import-instrument <file.csv> --slug <id> --type stock --series price --basis total
+
+### Importing many at once (decision 210)
+
+The same page takes several files in one go, or one long file with columns date, ticker and close (or return): each
+file or ticker is previewed as one row of a summary table (rows, dates, frequency, price or return, a plausibility
+warning), and one Confirm writes the ticked rows (`/api/import/bulk/preview`, `/api/import/bulk/confirm`). Up to 1,000
+series and 20 MB a file (`bulk_series` below). A holdings file's unknown tickers can be fetched from Yahoo for the lot.
+The weekly futures export (the TradingView files) is imported on the same page: stage the files, preview, confirm
+(`/api/import/futures/...`, staging folder `sources/private/raw/futures/staging/` or `MACROLAB_FUTURES_STAGING`).
+
+### Saved lists and limits (decision 210)
+
+Every place that chooses instruments or series uses one picker: type to search, paste a list, pick a group, or open a
+saved list. A saved list is `data/lists/<id>.json` (git-ignored; `MACROLAB_LISTS_DIR` moves it): its name and keys. A
+page carries a selection in its address as the list's identifier (`/research/portfolio?list=<id>`).
+
+The limits are settings with defaults, read from `macrolab_local.json` beside `pyproject.toml` (git-ignored) under
+`"limits"`: `portfolio_inputs` 1,000, `book_holdings` 2,000, `geometry_instruments` 200, `bulk_series` 1,000. A limit
+reached is refused in words naming the setting.
+
+## Personal pages and the public copy (decision 211)
+
+`macrolab_local.json` (git-ignored, one per machine) also holds `"personal_pages": true` on the owner's machines:
+only then (and with `macrolab/lab4/` present) are `/research/h001` and `/research/feasibility` served and listed;
+elsewhere they answer 404. `MACROLAB_PERSONAL_PAGES=1` or `0` overrides the file for one process.
+
+The public copy is the showcase repository `..\macrolab-showcase`. A new version is exported over it as one commit:
+
+    python tools/export_showcase.py v1.1 --onto ..\macrolab-showcase
+
+It builds the export from the tag in a temporary folder (the allow-list, the personal pages and the tests that need
+them left out, paths made relative), replaces every tracked file in the showcase with it, scans the result for secrets
+and personal identifiers (nothing is committed if it finds one) and commits "MacroLab <tag> (showcase)". It adds or
+changes no remote and pushes nothing: the owner pushes the showcase.
+
+## Portfolio Construction (decision 203)
+
+The Portfolio Construction Lab, `/research/portfolio` (full version only), keeps two local, git-ignored stores under
+`MACROLAB_DATA_DIR` (or `MACROLAB_PORTFOLIO_DIR`, which a browser test uses):
+
+| Path | What |
+|---|---|
+| `data/portfolio/studies/<id>.json` | one study: each trial (a distinct configuration's hash, its settings, time and in-sample Sharpe ratio) and each holdout reveal (time, configuration, holdout dates) |
+| `data/portfolio/saved/pf-<id>.json` | one saved portfolio: its configuration, study, whether its holdout was revealed, and its dates and returns after costs (the lookback only while the holdout is unrevealed, decision 204(4)) |
+
+A study is created on its first evaluation ("Untitled study" by default). **Studies are not deleted from the page
+(decision 204(5)).** To delete one, delete its file, `data/portfolio/studies/<id>.json`, with the server stopped or
+idle. Warning: this resets that study's trial count and reveal log, so the next deflated Sharpe ratio no longer
+counts the configurations already tried; it defeats the deflation. Do it only to start a genuinely new piece of
+research. The count across all studies on this machine stays on the page and falls by the deleted study's trials. A saved portfolio opens in Manager Attribution as `pf-<id>` (group "Portfolios") and, when daily, in
+Portfolio Risk as a dollar row. The routes (`/api/portfolio/...`) are local only; every write needs the Host header
+exactly `127.0.0.1:<port>`; the demo has neither the page nor the routes.
+
+## Path Simulator (decision 205)
+
+The Path Simulator, `/research/paths` (full version only), writes nothing: every simulation is recomputed from its
+settings, which the address carries (for example `/research/paths?key=spy&years=5&seed=3`). The routes
+(`/api/paths/sources`, `/api/paths/simulate`) are local only. A run is refused above 2 × 10⁸ draws (paths × periods).
+
 ## Developer notes
 
 - `MACROLAB_DATA_DIR`: when set, every module reads and writes that folder instead of `data/`. It exists only for the
   stored-data guard test (`tests/test_data_guard.py`), which runs the Lab 2 stored-data tests against a copy of `data/`
   with one more business day; leave it unset otherwise.
 
+- **Tests that need what a public copy cannot hold (decision 214(1)).** A test that reads stored data (`data/...`), the
+  private BH Macro table (`sources/private/...`) or a repository file the showcase export leaves out (`CLAUDE.md`,
+  `.gitignore`, `.github/workflows/refresh.yml`, a fixture kept out under its publisher's terms, a git checkout) is
+  marked with what it reads, through `tests/needs.py`:
+
+  ```python
+  import needs as nd
+
+  @nd.needs("data/curves/us.csv", "data/curves/us_real.csv")      # one test
+  def test_...(): ...
+
+  nd.require(f"data/macro/{country}/")                             # inside a test or a fixture
+  ```
+
+  Where the path is present the test runs exactly as before; where it is absent the test skips with a reason naming it
+  ("needs stored data: data/curves/us.csv"). The skip is decided by the presence of the file, never by the machine or by
+  being in the showcase. `data/...` paths follow `MACROLAB_DATA_DIR`; a path ending in "/" needs a folder with a file.
+  Do not write a left-out fixture's file name literally in a test (the export leaves out any test naming one): build the
+  path from the module that owns it, as `test_decision181.py` does with `parity.ROLLING_PATH`. A new test that reads
+  stored data is marked when it is written; a dry export (`tools/export_showcase.py`) run without `data/` shows any
+  that is not.

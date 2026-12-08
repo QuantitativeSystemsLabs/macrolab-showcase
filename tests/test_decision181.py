@@ -8,6 +8,7 @@ import warnings
 import pytest
 
 from macrolab import parity, series as sr, stats, tearsheet as ts
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 THIRTEEN = [0.01, -0.02, 0.03, 0.0, 0.015, -0.005, 0.02, 0.01, -0.01, 0.005, 0.0, 0.025, -0.03]
 MONTHS13 = [f"2024-{m:02d}" for m in range(1, 13)] + ["2025-01"]
@@ -47,13 +48,17 @@ def test_summary_even_n_median_and_share():
     assert stats.rolling_summary([])["n"] == 0
 
 
-def test_militia_fixture_first_window():
-    # 2021-02 to 2022-01 from the published table (Section 4.4): 9.7, 15.7, 7.8, 6.2, −4.3, 4.7, 1.1, 2.7, 1.3, −2.8,
-    # 15.0, 16.9 -> ∏(1 + r) − 1 = +100.10205%.
-    t = ts.tearsheet("militia-fixture", view="monthly")
+@nd.needs("data/factors/spy.csv", "data/factors/dtb3.csv")
+def test_manager_fixture_first_window():
+    # 2021-02 to 2022-01 of the synthetic manager series (decision 199(3)): ∏(1 + r) − 1 over its first 12 months.
+    first12 = [row["r"] for row in sr.load("synthetic-manager")["returns"][:12]]
+    want = 1.0
+    for x in first12:
+        want *= 1 + x
+    t = ts.tearsheet("synthetic-manager", view="monthly")
     r = t["rolling12"]
     assert (r["windows"][0]["start"], r["windows"][0]["end"]) == ("2021-02", "2022-01")   # decision 182: windows are objects
-    assert r["values"][0] == pytest.approx(1.0010205306924864, rel=1e-12)
+    assert r["values"][0] == pytest.approx(want - 1, rel=1e-12)
     assert r["basis"] == "monthly" and r["k"] == 12
 
 
@@ -100,16 +105,18 @@ def test_private_monthly_fund_and_spy_bench():
     assert len(r["bench"]["values"]) == len(r["dates"]) and r["bench"]["id"] == "spy"
 
 
+@nd.needs("data/factors/spy.csv", "data/factors/dtb3.csv")
 def test_api_bench_and_field():
     from fastapi.testclient import TestClient
     from macrolab.app import app
     c = TestClient(app)
-    j = c.get("/api/returns/series/militia-fixture/tearsheet?view=monthly").json()
+    j = c.get("/api/returns/series/synthetic-manager/tearsheet?view=monthly").json()
     assert set(j["rolling12"]) >= {"dates", "values", "windows", "summary"} and "bench" not in j["rolling12"]
-    assert c.get("/api/returns/series/militia-fixture/tearsheet?view=monthly&bench=qqq").status_code == 400
+    assert c.get("/api/returns/series/synthetic-manager/tearsheet?view=monthly&bench=qqq").status_code == 400
 
 
 def test_rolling_parity_fixture_is_current():
+    nd.require(parity.ROLLING_PATH.relative_to(nd.ROOT).as_posix())   # decision 214(1): a fixture the public copy leaves out
     stored = json.loads(parity.ROLLING_PATH.read_text(encoding="utf-8"))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)

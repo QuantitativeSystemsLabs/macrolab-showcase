@@ -5,8 +5,10 @@ import pandas as pd
 
 from macrolab import curves as cv
 from macrolab import curves_real as cr
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 
+@nd.needs("data/curves/us_real.csv")
 def test_us_real_tenors_and_history():
     df, meta = cv.load_curve("us_real")
     assert list(df.columns) == ["5Y", "7Y", "10Y", "20Y", "30Y"] and meta["extra_tenors_found"] == []
@@ -18,6 +20,7 @@ def test_us_real_tenors_and_history():
     assert "most recently auctioned TIPS" in meta["as_stated"]["construction"]
 
 
+@nd.needs("data/curves/uk_real.csv", "data/curves/uk_inflation.csv")
 def test_uk_real_and_inflation_grid():
     for code in ("uk_real", "uk_inflation"):
         df, meta = cv.load_curve(code)
@@ -27,6 +30,7 @@ def test_uk_real_and_inflation_grid():
         assert "continuously compounded" in meta["convention_as_stated"]
 
 
+@nd.needs("data/curves/uk.csv", "data/curves/uk_real.csv", "data/curves/uk_inflation.csv")
 def test_nominal_minus_real_equals_inflation_on_the_stored_history():
     n, r, i = (cv.load_curve(c)[0] for c in ("uk", "uk_real", "uk_inflation"))
     chk = cr.fisher_check(n, r, i)

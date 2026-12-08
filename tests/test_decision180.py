@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from macrolab import liquidity as lq, update as up
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 FIX = Path(__file__).parent / "fixtures" / "liquidity"
 NY = up.NY
@@ -191,6 +192,7 @@ def test_merge_logs_a_change_and_never_drops():
 
 # --- the engine -----------------------------------------------------------------------------------------------------
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_cloud_list_excludes_the_three():
     for k in up.LIQUIDITY_SOURCES:
         assert k in up.LOCAL_SOURCES and k not in up.CLOUD_SOURCES

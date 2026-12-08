@@ -1,0 +1,25 @@
+/* Decision 197: the import page. */
+.im-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
+.im-card { border: 1px solid var(--muted-line); border-radius: 4px; padding: 0.6rem 0.8rem; max-width: 75ch; min-width: 0;
+  overflow-wrap: anywhere; }   /* 209(9): a long file name wraps inside its card */
+.im-card h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.im-card p { margin: 0.3rem 0; }
+.im-drop { border: 1px dashed var(--muted-line); border-radius: 4px; padding: 1.2rem; color: var(--muted);
+  margin: 0.5rem 0; text-align: center; cursor: pointer; }
+.im-drop.over, .im-drop:focus { border-color: var(--accent, #844C4C); color: var(--ink); outline: none; }
+.im-link { text-decoration: underline; }
+.im-step { font-size: 1rem; margin: 1rem 0 0.4rem; }
+.im-form { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: flex-end; }
+.im-form .control { display: flex; flex-direction: column; gap: 0.15rem; }
+.im-form .control.attention select { outline: 2px solid var(--warn-text); }
+.im-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.8rem 0; }
+.im-chart svg { max-width: 100%; height: auto; }
+.im-rows { display: flex; flex-wrap: wrap; gap: 1rem; }
+.im-ok { color: var(--pos, #456B52); }
+.im-miss { color: var(--neg, #A3433A); }
+.pin-btn.danger { border-color: var(--neg, #A3433A); }
+.im-table td:not(.no-gloss) { white-space: nowrap; }
+/* 210(4): the bulk summary table and the futures check */
+.im-bulk-name, .im-bulk-id { width: 10em; }
+.im-lines { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 12px/1.5 var(--mono); background: #fff;
+  border: 1px solid var(--hair); padding: var(--sp-2); max-height: 24em; overflow-y: auto; }

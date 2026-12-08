@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from macrolab import regression as rg, series as sr, synthetic as syn, tearsheet as ts
 from macrolab.importers import bh_macro as bh
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 WARN_PP, FAIL_PP = 0.07, 0.2          # B6: flag above 0.07 pp (two-decimal rounding), fail above 0.2 pp (Section 4.3)
 
@@ -52,39 +53,49 @@ def test_dimson_note_on_the_page():
 # M6-1: the source table
 # ---------------------------------------------------------------------------
 
-ROWS = bh.read_table()
-YTD = bh.read_ytd()
+BH_TABLES = ("sources/private/bh-macro-usd.csv", "sources/private/bh-macro-usd-ytd.csv")
+
+
+def rows():
+    """Decision 214(1): the private table is read inside the tests (it was read at import time), skipping without it."""
+    nd.require(*BH_TABLES)
+    return bh.read_table()
+
+
+def ytd():
+    nd.require(*BH_TABLES)
+    return bh.read_ytd()
 
 
 def test_count_order_and_status():
-    months = [r["month"] for r in ROWS]
+    months = [r["month"] for r in rows()]
     assert len(months) == 236 and months[0] == "2007-03" and months[-1] == "2026-10"
     expected, (y, m) = [], (2007, 3)
     while (y, m) <= (2026, 10):
         expected.append(f"{y}-{m:02d}")
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     assert months == expected                                                          # no gaps, no duplicates
-    assert [r["month"] for r in ROWS if r["status"] == "estimated"] == ["2026-10"]
-    assert all(r["page"] == "3" and r["report"] == "BHM Monthly Shareholder Report Oct 2026" for r in ROWS)
+    assert [r["month"] for r in rows() if r["status"] == "estimated"] == ["2026-10"]
+    assert all(r["page"] == "3" and r["report"] == "BHM Monthly Shareholder Report Oct 2026" for r in rows())
 
 
 def test_confirmations_82_3():
-    by = {r["month"]: r["return_pct"] for r in ROWS}
+    by = {r["month"]: r["return_pct"] for r in rows()}
     for month, value in bh.CONFIRMED_PCT.items():
         assert by[month] == value, month
 
 
 def compounded(year):
-    rs = [float(r["return_pct"]) / 100 for r in ROWS if r["month"].startswith(f"{year}-")]
+    rs = [float(r["return_pct"]) / 100 for r in rows() if r["month"].startswith(f"{year}-")]
     return (math.prod(1 + r for r in rs) - 1) * 100
 
 
 def ytd_differences():
-    return {y: compounded(y) - float(v) for y, v in YTD.items()}
+    return {y: compounded(y) - float(v) for y, v in ytd().items()}
 
 
 def test_each_year_compounds_to_its_printed_ytd():
-    assert sorted(YTD) == list(range(2007, 2027))
+    assert sorted(ytd()) == list(range(2007, 2027))
     for y, d in ytd_differences().items():
         assert abs(d) <= FAIL_PP, (y, d)
 
@@ -100,6 +111,7 @@ def test_against_the_annual_report_totals_82_5():
 
 @pytest.fixture
 def series_dir(tmp_path, monkeypatch):
+    nd.require(*BH_TABLES)                                                             # decision 214(1)
     d = tmp_path / "series"
     for p in sr.SERIES_DIR.glob("*.json"):
         if p.name != "bh-macro-usd.json":
@@ -154,6 +166,7 @@ def test_source_table_refuses_bad_rows(tmp_path):
         bh.read_table(p)
 
 
+@nd.needs(".gitignore")
 def test_raw_pdfs_and_the_series_are_git_ignored():
     gi = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "sources/private/raw/" in gi and "data/series/bh-macro-usd.json" in gi

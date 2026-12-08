@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from macrolab import calendar as cal
 from macrolab import series
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 FIX = Path(__file__).parent / "fixtures" / "calendar"
 
@@ -381,6 +382,7 @@ def test_export_link_requires_the_panel():
 # Repository rules
 # ---------------------------------------------------------------------------
 
+@nd.needs(".gitignore")
 def test_gitignore_has_calendar_folder():
     lines = (series.PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "data/calendar/" in lines

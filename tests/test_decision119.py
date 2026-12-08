@@ -188,7 +188,10 @@ def test_an_imported_stock_gives_excess_returns_minus_the_risk_free_rate(world):
     assert "risk-free" in desc["excess"] and desc["declared"]["basis"] == "total"
     r = ex.regress("syn-stock", 120, base=base)
     assert r["target"]["kind"] == "instrument" and r["n"] == 120
-    assert [i["slug"] for i in ex.instruments()] == ["syn-stock"]
+    # decisions 198(2)(1), 202(4): the Equity Lab's stocks and Manager Attribution's daily ETFs and funds are
+    # Portfolio Risk instruments too
+    from macrolab import book_measures as bm
+    assert [i["slug"] for i in ex.instruments() if not i["slug"].startswith("eq-") and not bm.is_builtin(i["slug"])] == ["syn-stock"]
 
 
 # ---------------------------------------------------------------------------

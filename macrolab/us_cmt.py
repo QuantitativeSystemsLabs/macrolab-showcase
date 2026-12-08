@@ -1,4 +1,4 @@
-"""Lab 2: US Treasury history before the par-curve file (decision B4, approved by Anvith 2026-11-20).
+"""Lab 2: US Treasury history before the par-curve file (decision B4, approved 2026-11-20).
 
 FRED's daily "Market Yield on U.S. Treasury Securities at <n> Constant Maturity, Quoted on an Investment Basis"
 (Board of Governors, H.15) is stored separately as data/curves/us_fred_cmt.csv and never mixed silently with the

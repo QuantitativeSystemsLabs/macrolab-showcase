@@ -17,6 +17,7 @@ from macrolab import factors as fx
 from macrolab import regression as rg
 from macrolab import series as sr
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 REL = 1e-10
 
@@ -157,7 +158,7 @@ def test_factor_history_drops_are_reported():
 
 
 def test_monthly_view_has_no_gap_rule_and_no_dimson():
-    res = rg.run("militia-fixture", view="monthly", model="macro", dimson=True)
+    res = rg.run("synthetic-manager", view="monthly", model="macro", dimson=True)
     assert res["dimson"] is False and res["dimson_sums"] == []
     assert res["dropped"] == {"dimson_first_row": 0, "factor_history": 0, "fred_gap": 0}
     assert res["n"] == 69
@@ -172,7 +173,7 @@ def test_monthly_view_has_no_gap_rule_and_no_dimson():
     dict(slug="aqmix", view="daily", window="latest", model="macro"),
     dict(slug="dbmf", view="daily", window="full", model="macro"),
     dict(slug="kmlm", view="monthly", model="macro"),
-    dict(slug="militia-fixture", view="monthly", model="one"),
+    dict(slug="synthetic-manager", view="monthly", model="one"),
 ])
 def test_identity_dof_and_intervals(kwargs):
     res = rg.run(**kwargs)
@@ -191,7 +192,7 @@ def test_identity_dof_and_intervals(kwargs):
 
 
 def test_alpha_annualized_by_periods_per_year():
-    res = rg.run("militia-fixture", view="monthly", model="one")
+    res = rg.run("synthetic-manager", view="monthly", model="one")
     a, aa = res["alpha"], res["alpha_annual"]
     assert aa["estimate"] == pytest.approx(a["estimate"] * 12, rel=1e-12)
     assert aa["se_nw"] == pytest.approx(a["se_nw"] * 12, rel=1e-12)
@@ -238,8 +239,11 @@ def test_methodology_states_sources_and_sample():
     assert f"= {res['nw_lags']} lags" in m["estimation"]
 
 
-def test_fixture_and_small_sample_warnings():
-    assert any("Design fixture" in w for w in rg.run("militia-fixture", view="monthly")["warnings"])
+@nd.needs("data/factors/spy.csv", "data/factors/dtb3.csv")
+def test_no_fixture_warning_or_key():
+    # Decision 199: the design fixture's warning and the answer's "fixture" key went with it.
+    res = rg.run("synthetic-manager", view="monthly")
+    assert "fixture" not in res and not any("fixture" in w.lower() for w in res["warnings"])
 
 
 # ---------------------------------------------------------------------------
@@ -257,14 +261,14 @@ def test_api_get_and_errors(client):
 
 
 def test_api_post_edits_change_results_and_write_nothing(client):
-    path = sr.SERIES_DIR / "militia-fixture.json"
+    path = sr.FIXTURE_SERIES_DIR / "synthetic-manager.json"     # decision 199(3)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    base = client.get("/api/returns/series/militia-fixture/regression").json()
-    edited = client.post("/api/returns/series/militia-fixture/regression", json={"edits": {"10": -0.04}}).json()
+    base = client.get("/api/returns/series/synthetic-manager/regression").json()
+    edited = client.post("/api/returns/series/synthetic-manager/regression", json={"edits": {"10": -0.04}}).json()
     assert edited["edited"] is True
     assert edited["coefficients"][0]["estimate"] != pytest.approx(base["coefficients"][0]["estimate"])
     assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
-    bad = client.post("/api/returns/series/militia-fixture/regression", json={"edits": {"10": -1.5}})
+    bad = client.post("/api/returns/series/synthetic-manager/regression", json={"edits": {"10": -1.5}})
     assert bad.status_code == 400
 
 

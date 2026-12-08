@@ -8,6 +8,7 @@ import { rollValue, customRoll } from "./fund_roll.js";
 import { formulaBlock, startTypesetting } from "./math.js";
 import { renderTex } from "./popup.js";
 import { escapeHtml } from "./format.js";
+import { createPicker } from "./picker.js";                                                    // decision 210(1)
 import {
   filterRows, sortRows, allTags, tableHtml, stockModels, splitRows, largestRows, dollars, tickerFromHash, esc,
 } from "./equities_core.js";
@@ -59,7 +60,20 @@ async function loadLibrary() {
   $("eq-industry-value").innerHTML = `<option value="">none</option>` +
     library.industries.map((i) => `<option value="${esc(i.id)}">${esc(i.id)} · ${esc(i.name)}</option>`).join("");
   renderLibrary();
+  renderOpenPicker();
   window.__eqRenderMs = performance.now() - t0;
+}
+
+// 210(1): "Open a stock": the shared picker over the library (ticker, name, tags and industry searched).
+let openPicker = null;
+function renderOpenPicker() {
+  const items = library.rows.map((r) => ({ key: r.ticker, label: r.ticker, name: r.name || r.ticker,
+    type: "stock", sector: (library.industries.find((i) => i.id === r.industry) || {}).name || "" }));
+  if (!openPicker) {
+    openPicker = createPicker($("eq-open-picker"), { mode: "single", label: "Search the library to open a stock",
+      placeholder: "Type a ticker, name or sector", items, importHref: false,
+      get: () => (current ? [current] : []), set: (keys) => { if (keys[0]) openStock(keys[0]); } });
+  } else openPicker.update(items);
 }
 
 function renderLibrary() {
@@ -246,7 +260,7 @@ function head(res) {
   const l = res.library || {};
   const liq = res.liquidity;
   $("eq-head").innerHTML = `<b>${esc(l.ticker || current)}</b> · ${esc(res.name)} · ${esc(l.exchange || "exchange not recorded")} · ` +
-    `${esc(l.source === "yahoo" ? "Stock (Yahoo adjusted close)" : "Stock (TradingView export)")} · basis ${esc(l.basis || "total")} · ` +
+    `${esc(l.source === "yahoo" ? "Stock (Yahoo adjusted close)" : l.source === "imported" ? "Stock (imported on the Import data page)" : "Stock (TradingView export)")} · basis ${esc(l.basis || "total")} · ` +
     `industry ETF ${esc(l.industry || "none")}` +
     (liq ? `<br>${esc(liq.text)}: <b>${esc(dollars(liq.median_dollar_volume))}</b> (${esc(liq.first)} to ${esc(liq.last)})` +
       (liq.note ? `; ${esc(liq.note)}` : "") : "<br>No liquidity line: no close and volume stored for this stock.");

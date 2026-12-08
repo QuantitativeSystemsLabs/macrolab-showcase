@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from macrolab import curves_slopes as cs
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 client = TestClient(app)
 
@@ -26,6 +27,7 @@ TABLE_2019_12_20_W20 = {   # country: (date, level bp, Δslope bp, label, state 
 }
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 @pytest.mark.parametrize("spread", ["2s10s", "5s30s"])
 def test_tables_equal_the_labels_api(spread):
     # Each country is queried on the date its row was shown for (UK and Japan: their nearest earlier date, 19 Nov), so
@@ -42,6 +44,7 @@ def test_tables_equal_the_labels_api(spread):
     assert all(sat[c]["moved"] is True for c in stored)
 
 
+@nd.needs("data/curves/de.csv")
 def test_de_5s30s_on_the_dead_band_edge():
     # A change exactly at the band's edge is inside it: Germany's 5s30s on 2019-12-20 moved +5.0 bp with d = 5 bp: no
     # material change. (Decision 111(2): a final date replaces the UK 4.97 bp case of 19 Nov 2026, which the Bank of
@@ -50,12 +53,14 @@ def test_de_5s30s_on_the_dead_band_edge():
     assert r["delta_slope_bp"] == pytest.approx(5.0, abs=1e-6) and r["d_bp"] == 5.0 and r["label"] == "no material change"
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_2008_tables_uk_5s30s_has_no_value():
     j = client.get("/api/curves/slopes/labels?spread=5s30s&w=20&date=2008-10-01").json()
     assert j["countries"]["uk"]["level_bp"] is None and j["countries"]["uk"]["label"] is None   # UK grid to 25 years
     assert j["countries"]["us"]["level_bp"] == pytest.approx(135.0)                             # the US gap ends 2006
 
 
+@nd.needs("data/curves/us.csv")
 def test_comparison_toggle_serves_the_comparison_series():
     native = client.get("/api/curves/slopes?spread=2s10s&basis=native&countries=us&from=2019-11-20&to=2019-11-20").json()
     comp = client.get("/api/curves/slopes?spread=2s10s&basis=comparison&countries=us&from=2019-11-20&to=2019-11-20").json()

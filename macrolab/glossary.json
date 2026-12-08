@@ -38,7 +38,7 @@
     },
     "MTUM": {
       "full": "iShares MSCI USA Momentum Factor ETF",
-      "definition": "a long-only momentum tilt, a price factor in Lab 1's macro model",
+      "definition": "a long-only momentum tilt, a price factor in Manager Attribution's macro model",
       "source": "build spec Section 4.2"
     },
     "FF3": {
@@ -408,7 +408,7 @@
     },
     "IBKR": {
       "full": "Interactive Brokers",
-      "definition": "Anvith's broker",
+      "definition": "the user's broker",
       "source": "—"
     },
     "ICMA": {
@@ -581,6 +581,21 @@
       "definition": "the US Treasury's daily report of cash and debt operations, including the Treasury General Account's balance",
       "source": "US Treasury, Fiscal Data"
     },
+    "MB": {
+      "full": "megabyte",
+      "definition": "a million bytes; the Import data page reads files of up to 20 MB",
+      "source": "International System of Units (SI) prefix mega-"
+    },
+    "ECOFIN": {
+      "full": "Economic and Financial Affairs Council",
+      "definition": "the Council of the European Union meeting as the EU's finance ministers; Forex Factory lists its meetings in the release calendar",
+      "source": "Council of the European Union"
+    },
+    "RICS": {
+      "full": "Royal Institution of Chartered Surveyors",
+      "definition": "the UK surveyors' body; its monthly residential market survey publishes the house price balance, the share of surveyors reporting rising prices minus the share reporting falling ones",
+      "source": "Royal Institution of Chartered Surveyors"
+    },
     "BofA": {
       "full": "Bank of America",
       "definition": "part of the index family name ICE BofA (ICE Data Indices, formerly BofA Merrill Lynch indices)",
@@ -615,6 +630,131 @@
       "full": "Sharpe ratio",
       "definition": "the annualised mean excess return divided by its annualised standard deviation (Section 5)",
       "source": "build spec Section 5; research kit (decision 186)"
+    },
+    "Beta-adjusted net": {
+      "full": "beta-adjusted net exposure",
+      "definition": "the sum of each holding's notional times its beta on SPY's excess return over its last 252 daily rows: the book's net exposure in market-equivalent dollars",
+      "source": "build spec decision 198; AI Systems register 13.75"
+    },
+    "Blume-adjusted": {
+      "full": "Blume adjustment",
+      "definition": "a beta shrunk towards 1: 0.67 × the estimated beta + 0.33, the Bloomberg and Merrill Lynch convention following Blume (1975)",
+      "source": "Blume (1975); build spec decision 198(3)"
+    },
+    "Participation rate": {
+      "full": "participation rate",
+      "definition": "the share of a holding's median daily dollar volume the book could trade each day without moving the price much; a setting, default 20%",
+      "source": "build spec decision 198; AI Systems register 13.75"
+    },
+    "Days to liquidate": {
+      "full": "days to liquidate",
+      "definition": "a holding's notional ÷ (participation rate × its median daily dollar volume over the last 63 rows): the trading days needed to sell it",
+      "source": "build spec decision 198; AI Systems register 13.75"
+    },
+    "stock-specific": {
+      "full": "specific risk",
+      "definition": "the part of a holding's (or the book's) variance the risk model's factors do not explain: its residual variance, treated as uncorrelated across holdings",
+      "source": "build spec decision 198(4)"
+    },
+    "Factor replay": {
+      "full": "factor replay",
+      "definition": "today's factor exposures of the book times the factors' realised daily moves over a past episode, specific returns 0, notionals held constant",
+      "source": "build spec decision 198(5)"
+    },
+    "Direct replay": {
+      "full": "direct replay",
+      "definition": "today's notionals times each holding's own daily returns over a past episode, where every holding covers the whole episode",
+      "source": "build spec decision 198(5)"
+    },
+    "Fama–French": {
+      "full": "Fama–French factors",
+      "definition": "the market, size (SMB), value (HML), profitability (RMW) and investment (CMA) factors of Eugene Fama and Kenneth French, from French's Data Library",
+      "source": "Kenneth R. French Data Library"
+    },
+    "Deflated Sharpe ratio": {
+      "full": "deflated Sharpe ratio (DSR)",
+      "definition": "the probability that the true Sharpe ratio is above the best one N configurations would reach by luck alone, given the sample's length, skewness and kurtosis",
+      "source": "Bailey and López de Prado (2014), The Deflated Sharpe Ratio, Journal of Portfolio Management 40(5)"
+    },
+    "Probabilistic Sharpe ratio": {
+      "full": "probabilistic Sharpe ratio (PSR)",
+      "definition": "the probability that the true Sharpe ratio is above a benchmark (here 0), given the sample's length, skewness and kurtosis",
+      "source": "Bailey and López de Prado (2012), The Sharpe Ratio Efficient Frontier, Journal of Risk 15(2)"
+    },
+    "Trial": {
+      "full": "trial",
+      "definition": "one distinct configuration evaluated in a study (inputs, rule, rebalancing, costs, dates); repeating a configuration adds none",
+      "source": "MacroLab, decision 203"
+    },
+    "Holdout": {
+      "full": "holdout",
+      "definition": "a period kept hidden while configurations are chosen, revealed on request and logged, so it can test the choice once",
+      "source": "MacroLab, decision 203"
+    },
+    "Inverse volatility": {
+      "full": "inverse-volatility weighting",
+      "definition": "weights proportional to 1 over each input's volatility over the trailing lookback, scaled to the gross scale",
+      "source": "MacroLab, decision 203"
+    },
+    "Turnover": {
+      "full": "turnover",
+      "definition": "the sum of the absolute weight changes at a rebalance; trading costs are the cost per unit times turnover",
+      "source": "MacroLab, decision 203"
+    },
+    "Drift": {
+      "full": "weight drift",
+      "definition": "between rebalances each weight moves with its input's return relative to the portfolio's",
+      "source": "MacroLab, decision 203"
+    },
+    "Gross scale": {
+      "full": "gross scale",
+      "definition": "the sum of the absolute weights the equal and inverse-volatility rules target (1.0 = fully invested, no leverage)",
+      "source": "MacroLab, decision 203"
+    },
+    "Path simulation": {
+      "full": "path simulation",
+      "definition": "drawing many possible future sequences of returns and following an account along each, to see the range of outcomes",
+      "source": "MacroLab, decision 205"
+    },
+    "Stationary block bootstrap": {
+      "full": "stationary block bootstrap",
+      "definition": "resampling a history in blocks of consecutive rows whose lengths are random (geometric, mean b), wrapping round its end, so short runs of calm or turbulent periods survive",
+      "source": "Politis and Romano (1994), The Stationary Bootstrap, Journal of the American Statistical Association 89(428)"
+    },
+    "Block length": {
+      "full": "block length (b)",
+      "definition": "the average number of consecutive history rows each resampled block holds",
+      "source": "MacroLab, decision 205"
+    },
+    "Student-t": {
+      "full": "Student-t tails",
+      "definition": "a distribution with fatter tails than the Normal: large moves are more frequent; scaled here to the stated volatility",
+      "source": "MacroLab, decision 205"
+    },
+    "Degrees of freedom": {
+      "full": "degrees of freedom (ν)",
+      "definition": "the Student-t's tail parameter: the lower it is, the fatter the tails; above 2 for a finite variance",
+      "source": "MacroLab, decision 205"
+    },
+    "Terminal wealth": {
+      "full": "terminal wealth",
+      "definition": "the account at the end of the horizon",
+      "source": "MacroLab, decision 205"
+    },
+    "Ruin level": {
+      "full": "ruin level (Y)",
+      "definition": "an account level, a share of the start, counted when a path falls below it at any point",
+      "source": "MacroLab, decision 205"
+    },
+    "Monte Carlo standard error": {
+      "full": "Monte Carlo standard error",
+      "definition": "the uncertainty of a simulated probability from the finite number of paths: √(p(1 − p)/N)",
+      "source": "MacroLab, decision 205"
+    },
+    "Seed": {
+      "full": "seed",
+      "definition": "the number that fixes the random draws: the same settings and seed give the same paths",
+      "source": "MacroLab, decision 205"
     }
   }
 }

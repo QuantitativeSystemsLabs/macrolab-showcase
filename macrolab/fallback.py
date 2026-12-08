@@ -1,11 +1,12 @@
-"""Refresh fallback for dropped scheduled runs (decision 80(1)), run by the local scheduled sync on the Beelink only.
+"""Refresh fallback for dropped scheduled runs (decision 80(1)), run by the local scheduled sync on the primary machine
+only (local_settings.primary_machine, decision 196).
 
 GitHub may start a scheduled workflow hours late or not at all (the 23 Nov 2026 12:41 UTC run never started). After
-each `sync --scheduled`, the Beelink (computer name LABORATORY, CLAUDE.md Machine profile) looks at the most recent
+each `sync --scheduled`, the primary machine (its computer name set as primary_machine) looks at the most recent
 slot S of `refresh.yml`'s crons with now >= S + 90 minutes. If GitHub lists no run created at or after S that covers
 the slot (decision 81(1): a `schedule` run, or a run titled "Data refresh (normal)"; full-history runs and dispatches
 from before run titles existed never cover a slot), it dispatches one normal refresh (`gh workflow run refresh.yml`, never a `full_history` input),
-at most once per slot (recorded in `logs/fallback_state.json`, git-ignored). The Surface never dispatches. When `gh`
+at most once per slot (recorded in `logs/fallback_state.json`, git-ignored). Any other machine never dispatches. When `gh`
 is missing, not signed in or offline: one log line, nothing else. Every decision is one event in
 `logs/update-YYYY-MM.log`: {"event": "fallback", "slot", "dispatched", "reason"}.
 """
@@ -21,10 +22,10 @@ from pathlib import Path
 from typing import Callable
 
 from . import net
+from . import local_settings
 from .series import PROJECT_ROOT
 
 WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "refresh.yml"
-FALLBACK_MACHINE = "LABORATORY"                 # the Beelink (CLAUDE.md Machine profile)
 GRACE = dt.timedelta(minutes=90)
 STATE_NAME = "fallback_state.json"
 KEEP_SLOTS = 20
@@ -89,8 +90,8 @@ def check(now: dt.datetime | None = None, *, environ=None, gh: Gh = _gh, log_dir
         return ev
 
     machine = (environ.get("COMPUTERNAME") or "").upper()
-    if machine != FALLBACK_MACHINE:
-        return done(None, False, f"not the Beelink ({machine or 'unknown machine'}); the fallback runs only there")
+    if not local_settings.is_primary(environ):
+        return done(None, False, f"not the primary machine ({machine or 'unknown machine'}); the fallback runs only there")
     slot = due_slot(now, slots(workflow))
     if slot is None:
         return done(None, False, "too early: no slot is 90 minutes old yet")

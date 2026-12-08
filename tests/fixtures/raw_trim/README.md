@@ -9,7 +9,7 @@ Built once from data already on disk; nothing was downloaded.
   `fpd_2026_trim.json`; `ei_na_q_vtg` from `na_q_vtg_trim.json`); the per-country vintage files
   `ei_lm_m_vtgfix_<G>.json` and `ei_lm_m_vtg_<G>.json` are the EA trims relabelled to each geo (the tests' `with_geo`).
 - `ons_raw/`: for each of the 7 ONS series (D7G7, DKO8, D7NN `mm23`; MGSX `lms`; IHYQ `pn2`, `qna`, `pgdp`), the
-  current CSV and the two newest previous versions from the Beelink's ONS cache, each cut to its header rows plus the
+  current CSV and the two newest previous versions from the primary machine's ONS cache, each cut to its header rows plus the
   data rows of its last five years, and a previous-versions page holding only those two versions' rows (copied from
   the cached page). Older versions are absent and recorded as "not downloaded" by the store, as designed.
 

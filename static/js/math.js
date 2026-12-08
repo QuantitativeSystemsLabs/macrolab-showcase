@@ -290,7 +290,8 @@ function whereRow(doc, e, sym) {
   dt.setAttribute("data-tex-done", "1");
   const dd = doc.createElement("dd");
   if (e) {
-    dd.textContent = e.meaning;
+    // decision 212: typeset here; a row added inside a typesetting pass (the observer paused) is never revisited
+    dd.append(fragmentFor(e.meaning, doc));
     if (e.unit) {
       const u = doc.createElement("span");
       u.className = "where-unit";

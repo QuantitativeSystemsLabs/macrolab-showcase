@@ -46,5 +46,7 @@ testpaths = ["tests"]
 # Decision 131(1)(c): headless-browser tests (the R5 math guard) are left out of the default run; run them with
 # `pytest -m browser` (or `python tools/math_guard.py`) in every browser check and close hub.
 markers = ["browser: needs a headless Brave and a local server; deselected by default (run with -m browser)",
-           "lab4_live: checks the live pre-registration in ai-systems against the pinned hash; deselected by default (run with -m lab4_live)"]
-addopts = "-m \"not browser and not lab4_live\""
+           "lab4_live: checks the live pre-registration in ai-systems against the pinned hash; deselected by default (run with -m lab4_live)",
+           "torture: decision 212's torture suite (synthetic data, temporary stores); in the default run",
+           "torture_slow: a torture test over 60 seconds (the scale tests); run with -m torture_slow"]
+addopts = "-m \"not browser and not lab4_live and not torture_slow\""

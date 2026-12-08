@@ -25,10 +25,13 @@ import urllib.request
 from pathlib import Path
 
 # The Factor Lab twice: the empty book, and a hypothetical book in Mode 2 with two shocks (more readouts filled).
-PAGES = ("/factors", "/factors?hon=1&hyp=MES:c:long:2,ZN:c:short:1,MCL:c:long:3&hacct=100000&sm=2&sf=equity,oil",
+PAGES = ("/import", "/factors", "/factors?hon=1&hyp=MES:c:long:2,ZN:c:short:1,MCL:c:long:3&hacct=100000&sm=2&sf=equity,oil",
          "/fund", "/curves", "/calendar", "/", "/research/h001", "/research/h001/guide", "/research/h001/findings", "/research",
          "/research/feasibility",                                       # decision 186(1)
-         "/research/equities")                                          # decision 191(5)
+         "/research/equities",                                          # decision 191(5)
+         "/research/portfolio",                                         # decision 203
+         "/research/paths?key=spy",                                     # decision 205
+         "/factors?hon=1&hyp=MES:c:long:2,ZN:c:short:1,eq-msft:usd:long:50000&hacct=100000&rm=carhart")   # 198
 BRAVE = [Path(os.environ.get("LOCALAPPDATA", "")) / "BraveSoftware/Brave-Browser/Application/brave.exe",
          Path("C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe")]
 PORT = 9334
@@ -174,12 +177,12 @@ def stock_tokens(library: Path | None = None) -> set[str]:
 
 def covered(token: str, page: str, rules, stocks: set[str] | None = None) -> bool:
     """A token is covered when it is a glossary term, an exempt code, matches an exempt pattern (for its page), on
-    /research/equities a ticker in the Equity Lab's library (191(5)), or, when hyphenated, every part with two or more
-    capitals is covered."""
+    /research/equities or /factors (decision 198(2): Portfolio Risk holds the Equity Lab's stocks) a ticker in the Equity
+    Lab's library (191(5)), or, when hyphenated, every part with two or more capitals is covered."""
     terms, codes, pats = rules
     if token in terms or token in codes:
         return True
-    if page.split("?")[0].split("#")[0] == "/research/equities":
+    if page.split("?")[0].split("#")[0] in ("/research/equities", "/factors"):
         if stocks is None:
             stocks = stock_tokens()
         if token in stocks:

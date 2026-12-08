@@ -213,27 +213,31 @@ def sector_rows(fams: list[dict]) -> list[dict]:
 # 154(4): the 12-futures TSMOM factor
 # ---------------------------------------------------------------------------
 
-def family_inputs(s: pd.Series) -> pd.DataFrame:
-    """Per row of the family: its return, and the lagged weight inputs (R⁽²⁵²⁾ and σ̂ on the previous row)."""
+def family_inputs(s: pd.Series, k: int = 252, delta: float = DELTA, warmup: int = WARMUP) -> pd.DataFrame:
+    """Per row of the family: its return, and the lagged weight inputs (R⁽ᵏ⁾ and σ̂ on the previous row; the column
+    keeps its name R252_prev whatever k is). Decision 207(1): k, δ and the warm-up are arguments, today's constants
+    their defaults."""
     r = s.to_numpy(float)
-    sig, _ = ewma_sigma(r)
-    r252 = (1 + s).rolling(252, min_periods=252).apply(np.prod, raw=True) - 1     # NaN when a null is inside
+    sig, _ = ewma_sigma(r, delta, ANN, warmup)
+    r252 = (1 + s).rolling(k, min_periods=k).apply(np.prod, raw=True) - 1         # NaN when a null is inside
     return pd.DataFrame({"r": r, "R252_prev": r252.shift(1).to_numpy(), "sigma_prev": np.r_[np.nan, sig[:-1]]},
                         index=s.index)
 
 
-def factor(series: dict[str, pd.Series], members: list[str] | None = None) -> pd.DataFrame:
-    """The TSMOM return per date (the union of the members' dates) and Sₜ; dates with Sₜ = 0 are dropped."""
-    keys = [k for k in (members or FAMILIES) if k in series]
+def factor(series: dict[str, pd.Series], members: list[str] | None = None, k: int = 252, vol: float = FACTOR_VOL,
+           delta: float = DELTA, warmup: int = WARMUP) -> pd.DataFrame:
+    """The TSMOM return per date (the union of the members' dates) and Sₜ; dates with Sₜ = 0 are dropped. Decision
+    207(1): the lookback k, the volatility target, δ and the warm-up are arguments, today's constants their defaults."""
+    keys = [m for m in (members or FAMILIES) if m in series]
     if not keys:
         return pd.DataFrame(columns=["r", "S"])
     contrib, count = [], []
-    for k in keys:
-        x = family_inputs(series[k])
+    for key in keys:
+        x = family_inputs(series[key], k, delta, warmup)
         ok = x["r"].notna() & x["R252_prev"].notna() & x["sigma_prev"].notna() & (x["sigma_prev"] > 0)
-        c = (np.sign(x["R252_prev"]) * FACTOR_VOL / x["sigma_prev"] * x["r"]).where(ok)
-        contrib.append(c.rename(k))
-        count.append(ok.astype(int).where(ok).rename(k))
+        c = (np.sign(x["R252_prev"]) * vol / x["sigma_prev"] * x["r"]).where(ok)
+        contrib.append(c.rename(key))
+        count.append(ok.astype(int).where(ok).rename(key))
     C = pd.concat(contrib, axis=1, sort=True)
     N = pd.concat(count, axis=1, sort=True).sum(axis=1, min_count=1).fillna(0)
     out = pd.DataFrame({"S": N.astype(int)})
@@ -243,7 +247,7 @@ def factor(series: dict[str, pd.Series], members: list[str] | None = None) -> pd
 
 START_RULE = "the first date on which every sector has at least one family in the factor (S_g,t ≥ 1)"     # 155(2)
 HEADLINE_NOTE = ("the headline weights the four sectors equally: the mean of the sectors live that day (decision 155(1)); "
-                 "\"TSMOM (instrument-equal)\" is decision 154(4)'s variant, every family equally")
+                 "\"TSMOM (instrument-equal)\" is the variant, every family equally")
 
 
 def sector_equal(sectors: dict[str, pd.DataFrame], index: pd.Index) -> pd.DataFrame:
@@ -256,10 +260,11 @@ def sector_equal(sectors: dict[str, pd.DataFrame], index: pd.Index) -> pd.DataFr
     return out
 
 
-def start_date(sectors: dict[str, pd.DataFrame]) -> pd.Timestamp | None:
-    """155(2): the first date on which every sector has S_g,t ≥ 1 (computed, never typed)."""
+def start_date(sectors: dict[str, pd.DataFrame], n_sectors: int | None = None) -> pd.Timestamp | None:
+    """155(2): the first date on which every sector has S_g,t ≥ 1 (computed, never typed). `n_sectors` (207(1)): the
+    sectors expected, all four by default."""
     firsts = [f.index[f["S"] >= 1].min() for f in sectors.values() if len(f)]
-    if len(firsts) < len(SECTORS) or any(pd.isna(x) for x in firsts):
+    if len(firsts) < (len(SECTORS) if n_sectors is None else n_sectors) or any(pd.isna(x) for x in firsts):
         return None
     common = None
     for f in sectors.values():
@@ -269,17 +274,35 @@ def start_date(sectors: dict[str, pd.DataFrame]) -> pd.Timestamp | None:
 
 
 def build(base: Path | None = None) -> dict:
-    series = load(base)
-    total = factor(series)                                           # 154(4): the instrument-equal variant
-    sectors = {sec: factor(series, members) for sec, members in SECTORS.items()}
+    out = assemble(load(base))
+    out["meta"] = {"parameters": params(), "inputs_last": out.pop("_inputs_last"),
+                   "computed_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "commit": _commit(),
+                   "sample": SAMPLE_NOTE, "note": NOT_AQR, "headline": HEADLINE_NOTE, "start": out["start"],
+                   "start_rule": START_RULE}
+    return out
+
+
+def assemble(series: dict[str, pd.Series], families: list[str] | None = None, k: int = 252, vol: float = FACTOR_VOL,
+             delta: float = DELTA, warmup: int = WARMUP, weighting: str = "sector") -> dict:
+    """The factor, its variant and its sectors from the families' returns: `build`'s composition (155), with 207(1)'s
+    settings as arguments (today's constants the defaults). A sector with no chosen family is left out (its name in
+    `sectors_empty`); the start is the first date every remaining sector is live. Under "instrument" weighting the
+    headline is the instrument-equal series."""
+    fams = [f for f in (families or FAMILIES) if f in series]
+    total = factor(series, fams, k, vol, delta, warmup)              # 154(4): the instrument-equal variant
+    chosen = {sec: [m for m in members if m in fams] for sec, members in SECTORS.items()}
+    sectors = {sec: factor(series, members, k, vol, delta, warmup) for sec, members in chosen.items() if members}
+    empty = [sec for sec, members in chosen.items() if not members]
     idx = total.index
     head = sector_equal(sectors, idx)
-    start = start_date(sectors)
+    start = start_date(sectors, len(sectors))
     before = idx < start if start is not None else np.ones(len(idx), dtype=bool)
     hv = head["r"].where(~before)
     iv = total["r"].where(~before)
     after = ~before
-    k_lt4 = [d.strftime("%Y-%m-%d") for d in idx[after & (head["K"].to_numpy() < len(SECTORS))]]
+    k_lt4 = [d.strftime("%Y-%m-%d") for d in idx[after & (head["K"].to_numpy() < len(sectors))]]
+    if weighting == "instrument":
+        hv = iv
     out = {"dates": [d.strftime("%Y-%m-%d") for d in idx],
            "tsmom": [None if np.isnan(v) else float(v) for v in hv],
            "tsmom_instrument_equal": [None if np.isnan(v) else float(v) for v in iv],
@@ -290,10 +313,144 @@ def build(base: Path | None = None) -> dict:
         g = f.reindex(idx)
         out["sectors"][sec] = [None if np.isnan(v) else float(v) for v in g["r"]]
         out["sector_counts"][sec] = [0 if np.isnan(v) else int(v) for v in g["S"]]
-    out["meta"] = {"parameters": params(), "inputs_last": {k: s.index[-1].strftime("%Y-%m-%d") for k, s in series.items()},
-                   "computed_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "commit": _commit(),
-                   "sample": SAMPLE_NOTE, "note": NOT_AQR, "headline": HEADLINE_NOTE, "start": out["start"],
-                   "start_rule": START_RULE}
+    out["_inputs_last"] = {f: s.index[-1].strftime("%Y-%m-%d") for f, s in series.items()}
+    if empty:
+        out["sectors_empty"] = empty
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 207(1): the construction as settings
+# ---------------------------------------------------------------------------
+
+CONSTRUCTION_DEFAULTS = {"k": 252, "vol": FACTOR_VOL, "com": CENTRE_OF_MASS, "warmup": WARMUP, "weighting": "sector",
+                         "families": list(FAMILIES)}
+CONSTRUCTION_LIMITS = {"k": (21, 504), "vol": (0.05, 1.00), "com": (10, 250), "warmup": (21, 252)}
+CONSTRUCTION_LABELS = {"k": "signal lookback (rows)", "vol": "volatility target per instrument",
+                       "com": "volatility estimate's centre of mass (days)", "warmup": "volatility warm-up (valid returns)",
+                       "weighting": "weighting", "families": "families"}
+WEIGHTINGS = {"sector": "sector-equal (the published headline)", "instrument": "instrument-equal"}
+PAPER_NOTE = ("Moskowitz, Ooi and Pedersen (2012) used 58 instruments, 1985 to 2009, and 261 trading days a year: their "
+              "published figures are not directly comparable with a 12-futures construction.")
+_BUILT: dict = {}
+
+
+class TrendSettingsError(ValueError):
+    """A construction setting outside its range, said in words with the range (HTTP 400)."""
+
+
+def construction(q: dict) -> dict:
+    """The construction's settings from a query: k, vol (percent), com, warmup, weighting, families (comma-separated);
+    a missing one is today's constant. Out-of-range values are refused in words."""
+    c = dict(CONSTRUCTION_DEFAULTS)
+    for key, cast in (("k", int), ("com", int), ("warmup", int)):
+        if q.get(key) not in (None, ""):
+            try:
+                c[key] = cast(float(q[key]))
+            except (TypeError, ValueError):
+                raise TrendSettingsError(f"The {CONSTRUCTION_LABELS[key]} must be a whole number.") from None
+    if q.get("vol") not in (None, ""):
+        try:
+            c["vol"] = float(q["vol"]) / 100
+        except (TypeError, ValueError):
+            raise TrendSettingsError("The volatility target must be a number of percent.") from None
+    for key, (lo, hi) in CONSTRUCTION_LIMITS.items():
+        if not lo <= c[key] <= hi:
+            shown = (f"{lo:.0%} to {hi:.0%}" if key == "vol" else f"{lo} to {hi}")
+            raise TrendSettingsError(f"The {CONSTRUCTION_LABELS[key]} must be from {shown}.")
+    if q.get("weighting") not in (None, ""):
+        if q["weighting"] not in WEIGHTINGS:
+            raise TrendSettingsError("Weighting: sector-equal ('sector') or instrument-equal ('instrument').")
+        c["weighting"] = q["weighting"]
+    if q.get("families") not in (None, ""):
+        fams = [f.strip().upper() for f in str(q["families"]).split(",") if f.strip()]
+        unknown = [f for f in fams if f not in FAMILIES]
+        if unknown:
+            raise TrendSettingsError(f"Not a futures family of the factor: {', '.join(unknown)} (choose among "
+                                     f"{', '.join(FAMILIES)}).")
+        if len(set(fams)) < 2:
+            raise TrendSettingsError("Choose at least two families.")
+        c["families"] = [f for f in FAMILIES if f in fams]
+    return c
+
+
+def changed(c: dict) -> list[str]:
+    """The settings that differ from the published construction, in words."""
+    out = []
+    d = CONSTRUCTION_DEFAULTS
+    if c["k"] != d["k"]:
+        out.append(f"signal lookback {c['k']} rows (published 252)")
+    if abs(c["vol"] - d["vol"]) > 1e-12:
+        out.append(f"volatility target {c['vol']:.0%} (published 40%)")
+    if c["com"] != d["com"]:
+        out.append(f"volatility centre of mass {c['com']} days (published 60)")
+    if c["warmup"] != d["warmup"]:
+        out.append(f"volatility warm-up {c['warmup']} returns (published 63)")
+    if c["weighting"] != d["weighting"]:
+        out.append(f"weighting {WEIGHTINGS[c['weighting']]} (published sector-equal)")
+    if c["families"] != d["families"]:
+        out.append(f"families {', '.join(c['families'])} (published all 12)")
+    return out
+
+
+def build_with(c: dict, base: Path | None = None) -> dict:
+    """207(1): the factor rebuilt on the fly with the given settings, nothing written; cached in memory, keyed on the
+    settings and the families' files (a rebuild takes about a second)."""
+    folder = Path(base or risk.FUTURES_DIR)
+    stamp = tuple((f, (folder / f"{f}.json").stat().st_mtime_ns if (folder / f"{f}.json").exists() else 0)
+                  for f in FAMILIES)
+    key = (c["k"], round(c["vol"], 12), c["com"], c["warmup"], c["weighting"], tuple(c["families"]), str(folder), stamp)
+    if key not in _BUILT:
+        if len(_BUILT) > 16:
+            _BUILT.clear()
+        data = assemble(load(base), c["families"], c["k"], c["vol"], c["com"] / (c["com"] + 1), c["warmup"],
+                        c["weighting"])
+        data.pop("_inputs_last", None)
+        _BUILT[key] = data
+    return _BUILT[key]
+
+
+def full_months(first: dt.date, last: dt.date) -> pd.PeriodIndex:
+    """The calendar months wholly inside [first, last]: a month counts when `first` is on or before its first business
+    day and `last` on or after its last (the futures calendar)."""
+    from . import futures_calendar as fc
+    months = pd.period_range(pd.Timestamp(first).to_period("M"), pd.Timestamp(last).to_period("M"), freq="M")
+    keep = []
+    for m in months:
+        fb = fc.first_business_day(m.year, m.month)
+        nxt = (m + 1)
+        lb = fc.shift(fc.first_business_day(nxt.year, nxt.month), -1)
+        if first <= fb and last >= lb:
+            keep.append(m)
+    return pd.PeriodIndex(keep, freq="M")
+
+
+def aqr_correlation(data: dict, first: dt.date, last: dt.date, factors_dir: Path | None = None) -> dict | None:
+    """207(1)(3): the monthly correlation of the headline with AQR's TSMOM and of each sector with AQR's matching sleeve,
+    over the calendar months wholly inside the window and AQR's history, only when the user has imported their own AQR
+    workbook (decision 158; never redistributed). None otherwise."""
+    from . import aqr_tsmom
+    a = aqr_tsmom.load(factors_dir)
+    if a is None:
+        return None
+    months = full_months(first, last)
+    months = months[months <= a.index.max()]
+    idx = pd.to_datetime(data["dates"])
+
+    def monthly(values):
+        s = pd.Series([np.nan if v is None else float(v) for v in values], index=idx, dtype=float).dropna()
+        s = s[(s.index >= pd.Timestamp(first)) & (s.index <= pd.Timestamp(last))]
+        return ((1.0 + s).groupby(s.index.to_period("M")).prod() - 1.0).reindex(months)
+
+    def corr(ours, theirs):
+        j = pd.concat([ours, theirs.reindex(months)], axis=1).dropna()
+        return {"corr": float(np.corrcoef(j.iloc[:, 0], j.iloc[:, 1])[0, 1]) if len(j) >= 3 else None, "months": len(j)}
+
+    out = {"headline": corr(monthly(data["tsmom"]), a[aqr_tsmom.HEADLINE]),
+           "sleeves": {sec: corr(monthly(data["sectors"][sec]), a[lab])
+                       for lab, sec in aqr_tsmom.sleeve_map(list(a.columns)).items() if sec in data["sectors"]},
+           "first_month": str(months[0]) if len(months) else None, "last_month": str(months[-1]) if len(months) else None,
+           "source": aqr_tsmom.ATTRIBUTION, "use": aqr_tsmom.USE_NOTE}
     return out
 
 
@@ -490,7 +647,7 @@ def headline_detail() -> str:
     """162(2): the headline's full description, the first line of "How to read the chart"."""
     months = 252 // 21
     return (f"{SERIES_LABELS['TSMOM']}: the cumulative return over the window (growth of 1, minus 1) of a rules-based trend "
-            f"portfolio that holds each of the {len(FAMILIES)} futures {BOOK_NOTE} (Lab 3's stored futures; AQR's "
+            f"portfolio that holds each of the {len(FAMILIES)} futures {BOOK_NOTE} (Portfolio Risk's stored futures; AQR's "
             f"published factor uses about 58 instruments) long if its past {months}-month return is "
             f"positive and short if negative, sized to equal volatility, with the {len(SECTORS)} sectors "
             f"({_and(list(SECTORS))}) weighted equally; before trading and roll costs")

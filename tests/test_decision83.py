@@ -14,6 +14,7 @@ from macrolab import lock as lk
 from macrolab.importers import bh_macro as bh
 from macrolab.importers import ensure, source_hash
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 
 # ---------------------------------------------------------------------------
@@ -37,6 +38,7 @@ class Fake:
         return bh.write(series_dir, self.SOURCE_CSV)
 
 
+@nd.needs("sources/private/bh-macro-usd.csv", "sources/private/bh-macro-usd-ytd.csv")
 def test_missing_then_current_then_stale(tmp_path):
     imp = Fake(tmp_path)
     d = tmp_path / "series"
@@ -61,6 +63,7 @@ def test_the_hash_ignores_line_endings(tmp_path):
     assert source_hash(a) == source_hash(b)
 
 
+@nd.needs("sources/private/bh-macro-usd.csv", "sources/private/bh-macro-usd-ytd.csv")
 def test_an_importer_error_is_reported_and_never_raised(tmp_path):
     res = ensure(tmp_path / "series", {"bh-macro-usd": Fake(tmp_path, fail=True)})
     assert res[0]["action"] == "error" and "bad source table" in res[0]["reason"]

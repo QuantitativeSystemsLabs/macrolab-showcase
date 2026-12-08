@@ -1,4 +1,4 @@
-"""Series file format (spec Section 4.1) and the Militia design fixture as a series."""
+"""Series file format (spec Section 4.1) and the synthetic monthly manager series (decision 199)."""
 
 import copy
 import json
@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from macrolab import cli, series, stats
+from macrolab import series, stats, synthetic
 from macrolab.series import SeriesError
 
 
@@ -89,35 +89,29 @@ def test_load_rejects_slug_mismatch(tmp_path):
         series.load("other", tmp_path)
 
 
-# --- Militia design fixture as a series --------------------------------------------------
+# --- The synthetic monthly manager series (decision 199(3)) ------------------------------
 
-def test_militia_fixture_series_is_valid_and_labelled():
-    s = cli.militia_fixture_series()
+def test_manager_series_is_valid_and_labelled():
+    s = synthetic.manager_monthly()
     assert series.validate(s) == []
-    assert s["provenance"] == "published_table"
-    assert s["vehicle"] == "fixture"
-    assert "DESIGN FIXTURE" in s["notes"]
-    # Feb 2021 – Oct 2026: 11 + 4×12 + 10 = 69 months
+    assert s["provenance"] == "synthetic" and s["vehicle"] == "synthetic"
+    assert "SYNTHETIC" in s["source"] and "not a fund" in s["notes"]
+    # Feb 2021 – Oct 2026: 11 + 4×12 + 10 = 69 month-ends
     assert len(s["returns"]) == 69
-    assert s["returns"][0] == {"date": "2021-02-28", "r": 0.097}
-    assert s["returns"][-1] == {"date": "2026-10-31", "r": 0.019}
+    assert s["returns"][0]["date"] == "2021-02-28" and s["returns"][-1]["date"] == "2026-10-31"
 
 
-def test_militia_fixture_series_compounds_to_published_totals(militia):
-    s = cli.militia_fixture_series()
-    by_year = {}
-    for row in s["returns"]:
-        by_year.setdefault(row["date"][:4], []).append(row["r"])
-    for year, rs in by_year.items():
-        assert stats.cumulative_return(rs) * 100 == pytest.approx(militia["published"][year], abs=0.2)
-    total = stats.cumulative_return([row["r"] for row in s["returns"]]) * 100
-    assert total == pytest.approx(militia["published"]["cumulative"], rel=0.01)
+def test_committed_manager_file_matches_the_generator():
+    """tests/fixtures/synthetic/synthetic-manager.json is the generator's output (values to 1e-12 across machines)."""
+    on_disk = json.loads(synthetic.MANAGER_PATH.read_text(encoding="utf-8"))
+    built = synthetic.manager_monthly()
+    assert {k: v for k, v in on_disk.items() if k != "returns"} == {k: v for k, v in built.items() if k != "returns"}
+    assert [r["date"] for r in on_disk["returns"]] == [r["date"] for r in built["returns"]]
+    for a, b in zip(on_disk["returns"], built["returns"]):
+        assert a["r"] == pytest.approx(b["r"], rel=1e-12, abs=1e-12)
 
 
-def test_committed_fixture_file_matches_builder():
-    """data/series/militia-fixture.json must be exactly what the builder produces."""
-    path = series.SERIES_DIR / "militia-fixture.json"
-    if not path.exists():
-        pytest.skip("fixture file not generated yet (python -m macrolab.cli fixture)")
-    on_disk = json.loads(path.read_text(encoding="utf-8"))
-    assert on_disk == cli.militia_fixture_series()
+def test_manager_series_loads_by_slug_and_is_not_a_fund():
+    s = series.load("synthetic-manager")
+    assert s["slug"] == "synthetic-manager" and series.exists("synthetic-manager")
+    assert "synthetic-manager" not in series.list_slugs()

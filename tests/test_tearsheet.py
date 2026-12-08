@@ -21,6 +21,7 @@ from macrolab import series as sr
 from macrolab import stats
 from macrolab import tearsheet as ts
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 STATIC = sr.PROJECT_ROOT / "static"
 # Every bare module name the pages' import maps resolve (decision 121(3)).
@@ -78,9 +79,9 @@ def _assert_metrics(data, expected):
 # Endpoint numbers equal direct stats calls
 # ---------------------------------------------------------------------------
 
-def test_militia_monthly_metrics_match_stats(client):
-    data = client.get("/api/returns/series/militia-fixture/tearsheet?view=monthly").json()
-    _, dates, r = _load("militia-fixture")
+def test_manager_monthly_metrics_match_stats(client):
+    data = client.get("/api/returns/series/synthetic-manager/tearsheet?view=monthly").json()
+    _, dates, r = _load("synthetic-manager")
     rf = fx.risk_free_for(dates, "monthly")
     spy = fx.align_monthly(ts._spy_monthly(sr.FACTORS_DIR), dates).to_numpy()
     _assert_metrics(data, _expected(r, rf, 12, spy))
@@ -104,7 +105,7 @@ def test_aqmix_daily_metrics_match_stats(client, window):
 
 
 def test_metrics_carry_counts_flags_and_basis(client):
-    data = client.get("/api/returns/series/militia-fixture/tearsheet").json()
+    data = client.get("/api/returns/series/synthetic-manager/tearsheet").json()
     m = data["metrics"]
     assert m["sortino"]["down_periods"] < 30 and m["sortino"]["small_sample_warning"] is True
     assert any("down periods" in w for w in data["warnings"])
@@ -114,7 +115,7 @@ def test_metrics_carry_counts_flags_and_basis(client):
 
 
 def test_small_monthly_sample_is_flagged(client):
-    data = client.get("/api/returns/series/militia-fixture/tearsheet").json()
+    data = client.get("/api/returns/series/synthetic-manager/tearsheet").json()
     assert data["n"] >= 36 and not any("indicative" in w for w in data["warnings"])
 
 
@@ -122,19 +123,16 @@ def test_small_monthly_sample_is_flagged(client):
 # Matrix and growth path
 # ---------------------------------------------------------------------------
 
-def test_matrix_year_totals_compound(client, militia):
-    data = client.get("/api/returns/series/militia-fixture/tearsheet").json()
+def test_matrix_year_totals_compound(client):
+    data = client.get("/api/returns/series/synthetic-manager/tearsheet").json()
     for row in data["matrix"]["rows"]:
         values = [c["r"] for c in row["cells"] if c["status"] == "return"]
         assert row["total"] == pytest.approx(stats.cumulative_return(values), rel=REL)
-        published = militia["published"].get(str(row["year"]))
-        if published is not None:
-            assert abs(row["total"] * 100 - published) <= 0.2 + 1e-9
     first = data["matrix"]["rows"][0]
     assert first["year"] == 2021 and first["cells"][0]["status"] == "empty"
 
 
-@pytest.mark.parametrize("slug,view", [("militia-fixture", "monthly"), ("aqmix", "daily"), ("kmlm", "monthly")])
+@pytest.mark.parametrize("slug,view", [("synthetic-manager", "monthly"), ("aqmix", "daily"), ("kmlm", "monthly")])
 def test_growth_path_ends_at_cumulative(client, slug, view):
     data = client.get(f"/api/returns/series/{slug}/tearsheet?view={view}").json()
     wealth = data["growth"]["wealth"]
@@ -222,6 +220,7 @@ def test_partial_month_excluded_from_metrics(client):
     _assert_partial_month_rule(data, s, dates, r, _spy_calendar())
 
 
+@nd.needs("data/series/aqmix.json", "data/factors/spy.csv")
 def test_partial_month_rule_on_a_frozen_cut(tmp_path):
     """Decision 174: the stored AQMIX series and SPY's files cut at a fixed mid-month date inside the stored history
     (the 15th of the second-to-last complete month, or the next SPY trading day), retrieved that day, so the test
@@ -319,9 +318,9 @@ def test_latest_window_is_252_rows_ending_on_last_date(client):
 
 def test_series_list(client):
     rows = {row["slug"]: row for row in client.get("/api/returns/series").json()}
-    assert set(rows) >= {"aqmix", "dbmf", "kmlm", "militia-fixture"}
+    assert set(rows) >= {"aqmix", "dbmf", "kmlm"}
     assert rows["aqmix"]["views"] == ["daily", "monthly"]
-    assert rows["militia-fixture"]["views"] == ["monthly"]
+    assert "synthetic-manager" not in rows                                     # decision 199: not a fund
 
 
 def test_lab1_api_namespaced_under_returns(client):
@@ -345,7 +344,7 @@ def test_unknown_slug_404(client):
 
 
 def test_daily_view_of_monthly_series_rejected(client):
-    response = client.get("/api/returns/series/militia-fixture/tearsheet?view=daily")
+    response = client.get("/api/returns/series/synthetic-manager/tearsheet?view=daily")
     assert response.status_code == 400
     assert "no daily view" in response.json()["detail"]
 
@@ -433,8 +432,8 @@ def test_katex_bundled_with_licence():
 # ---------------------------------------------------------------------------
 
 def test_third_row_matches_stats(client):
-    data = client.get("/api/returns/series/militia-fixture/tearsheet").json()
-    _, dates, r = _load("militia-fixture")
+    data = client.get("/api/returns/series/synthetic-manager/tearsheet").json()
+    _, dates, r = _load("synthetic-manager")
     rf = fx.risk_free_for(dates, "monthly")
     m = data["metrics"]
     assert m["adjusted_sortino"]["value"] == pytest.approx(stats.adjusted_sortino(stats.sortino_ratio(r, rf, 12).value), rel=REL)

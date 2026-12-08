@@ -20,6 +20,7 @@ from macrolab import curves as cv
 from macrolab import policy as pol
 from macrolab import update as up
 from macrolab.series import DATA_DIR, PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 STORED_DATA_TESTS = ["tests/test_curves.py", "tests/test_curves_basis.py", "tests/test_curves_charts.py",
                      "tests/test_policy.py", "tests/test_macro_us.py", "tests/test_macro_intl.py",
@@ -55,6 +56,7 @@ def _append_day(data):
         metap.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+@nd.needs("data/curves/", "data/macro/", "data/policy/")
 def test_stored_data_tests_pass_with_one_more_business_day(tmp_path):
     data = tmp_path / "data"
     shutil.copytree(DATA_DIR, data, ignore=shutil.ignore_patterns(".update.lock", "*.tmp"))

@@ -3,7 +3,6 @@
     python -m macrolab.cli fetch      # funds + all factors (needs internet)
     python -m macrolab.cli fetch-fred # FRED factors only, on SPY's dates from disk
     python -m macrolab.cli fetch-fred --from-dir <folder>   # same, from saved FRED CSVs
-    python -m macrolab.cli fixture    # rebuild the Militia design-fixture series (offline)
     python -m macrolab.cli summary    # what is on disk (offline)
     python -m macrolab.cli serve      # tear sheet at http://127.0.0.1:8000 (offline)
     python -m macrolab.cli parity-fixtures   # rewrite the JS-vs-Python parity fixtures (offline)
@@ -14,7 +13,6 @@ Any download failure stops the run with a plain message (spec Section 4.2: no wo
 from __future__ import annotations
 
 import argparse
-import csv
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,7 +41,6 @@ SOURCE_TEXT = {
            "can differ slightly from its NAV)",
 }
 
-MILITIA_CSV = series.PROJECT_ROOT / "tests" / "fixtures" / "militia_monthly.csv"
 
 
 def fund_series(slug: str, hist: fetch_prices.PriceHistory, retrieved: str) -> dict:
@@ -141,41 +138,6 @@ def fetch_fred_all(calendar: pd.DatetimeIndex, from_dir: Path | None = None) -> 
     valid = dtb3.dropna()
     print(f"  DTB3    {valid.index[0]:%Y-%m-%d} → {valid.index[-1]:%Y-%m-%d}  quotes={len(valid)}  "
           f"(raw FRED dates; risk-free rules applied when used)  → {path.name}")
-    return 0
-
-
-def militia_fixture_series() -> dict:
-    rows = []
-    with open(MILITIA_CSV, encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            month_end = pd.Period(year=int(row["year"]), month=int(row["month"]), freq="M").to_timestamp(how="end")
-            rows.append({"date": f"{month_end:%Y-%m-%d}", "r": round(float(row["return_pct"]) / 100.0, 6)})
-    return {
-        "slug": "militia-fixture",
-        "name": "Militia Capital published monthly table (design fixture)",
-        "track": "monthly",
-        "frequency": "monthly",
-        "vehicle": "fixture",
-        "returns_basis": "net_of_fees",
-        "currency": "USD",
-        "share_class": "not stated",
-        "source": "militiacapital.com published monthly table, as of 2026-10-31 "
-                  "(copied into tests/fixtures/militia_monthly.csv)",
-        "provenance": "published_table",
-        "retrieved_utc": "2026-10-31T00:00:00Z",
-        "notes": "DESIGN FIXTURE, not a fund record. Used for compounding and drawdown tests only, "
-                 "not for matching Militia's statistics. Months are rounded to 0.1%, so compounded "
-                 "yearly totals match the published ones only to about ±0.2 percentage points. "
-                 "Dates are month-ends.",
-        "returns": rows,
-    }
-
-
-def cmd_fixture(_args) -> int:
-    path, warnings = series.save(militia_fixture_series())
-    print(f"wrote {path}  N={len(militia_fixture_series()['returns'])}")
-    for w in warnings:
-        print(f"  warning: {w}")
     return 0
 
 
@@ -477,7 +439,7 @@ def cmd_sync(args) -> int:
 
     owner = "scheduled" if args.scheduled else "cli"
     res = sync.refresh(owner, trigger="scheduled" if args.scheduled else "cli")
-    if args.scheduled:                      # decision 80(1): dispatch a dropped scheduled refresh (Beelink only)
+    if args.scheduled:                      # decision 80(1): dispatch a dropped scheduled refresh (primary machine only)
         from . import fallback
         try:
             fallback.check()
@@ -513,14 +475,16 @@ def cmd_generate_panel(args) -> int:
 
 
 def cmd_synthetic_fixture(args) -> int:
-    """Decision 81(3): write tests/fixtures/synthetic/reference.json; on the Beelink only, like the parity fixtures."""
+    """Decision 81(3): write tests/fixtures/synthetic/reference.json; on the primary machine only (decision 196)."""
     import json
     import os
 
     from . import synthetic as syn
 
-    if (os.environ.get("COMPUTERNAME") or "").upper() != syn.REFERENCE_MACHINE:
-        print("  refused: the synthetic reference fixture is regenerated only on the Beelink (LABORATORY)",
+    from . import local_settings
+    if not local_settings.is_primary(os.environ):
+        print("  refused: the synthetic reference fixture is regenerated only on the primary machine "
+              "(primary_machine in macrolab_local.json, or MACROLAB_PRIMARY_MACHINE)",
               file=sys.stderr)
         return 1
     syn.REFERENCE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -530,7 +494,7 @@ def cmd_synthetic_fixture(args) -> int:
 
 
 def cmd_import_futures(args) -> int:
-    """Lab 3, L3-0 (decision 115): import Anvith's TradingView exports (24 futures files and DXY.csv) into data/futures/.
+    """Lab 3, L3-0 (decision 115): import the user's TradingView exports (24 futures files and DXY.csv) into data/futures/.
     No request: the files come from his exports. The report lists the method, rolls and every roll-guard flag."""
     import datetime as _d
     import json as _json
@@ -597,7 +561,7 @@ def _write_tsmom(write: bool) -> int:
 
 def cmd_import_instrument(args) -> int:
     """Lab 3 (decisions 113(3)(e), 119(5)): import any return or price series into data/instruments/<slug>.json
-    (git-ignored) with its declared fields (blueprint v1.1 §2.4). No request: the file is Anvith's."""
+    (git-ignored) with its declared fields (blueprint v1.1 §2.4). No request: the file is the user's."""
     from . import instrument_import as ii
     d = ii.Declared(slug=args.slug, name=args.name or args.slug, instrument_type=args.type, series=args.series,
                     basis=args.basis, frequency=args.frequency, currency=args.currency, close_tz=args.close_tz,
@@ -943,7 +907,7 @@ def main(argv=None) -> int:
     p.add_argument("name", choices=["default"])
     p.add_argument("--seed", type=int, required=True)
     p.set_defaults(func=cmd_generate_panel)
-    p = sub.add_parser("synthetic-fixture", help="write the cross-machine synthetic reference fixture (Beelink only)")
+    p = sub.add_parser("synthetic-fixture", help="write the cross-machine synthetic reference fixture (primary machine only)")
     p.set_defaults(func=cmd_synthetic_fixture)
     p = sub.add_parser("sync", help="fast-forward main from GitHub, then the local calendar update (decision 73)")
     p.add_argument("--scheduled", action="store_true", help="run as the scheduled task (skips if the lock is held)")
@@ -978,7 +942,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("fetch-credit", help="Decision 179: the credit-spread store (BAMLH0A0HYM2, BAA10Y), local")
     p.add_argument("--from-dir", help="load BAMLH0A0HYM2.csv and BAA10Y.csv saved from FRED instead of downloading")
     p.add_argument("--init", action="store_true",
-                   help="decision 180(3): create a missing store (copy data/credit/ from the Beelink first; an existing "
+                   help="decision 180(3): create a missing store (copy data/credit/ from the primary machine first; an existing "
                         "store is left untouched)")
     p.set_defaults(func=cmd_fetch_credit)
     p = sub.add_parser("auction-diagnostic", help="Auctions (decision 97(2)): auction minus curve by kind, in bp")
@@ -1013,7 +977,6 @@ def main(argv=None) -> int:
     p = sub.add_parser("fetch-fred", help="FRED factors only, on SPY's trading days from disk")
     p.add_argument("--from-dir", help="load DFII10.csv, T10YIE.csv, … DTB3.csv from this folder instead of downloading")
     p.set_defaults(func=cmd_fetch_fred)
-    sub.add_parser("fixture").set_defaults(func=cmd_fixture)
     sub.add_parser("summary").set_defaults(func=cmd_summary)
     args = parser.parse_args(argv)
     try:

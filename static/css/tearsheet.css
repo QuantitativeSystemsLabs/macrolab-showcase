@@ -24,12 +24,18 @@
   --chart-halo: #F5F3F0;
   --hair: #E2DED8;
   --accent: #844C4C;
-  --pos: #456B52;   /* approved by Anvith 2026-11-20 (spec Section 7) */
-  --neg: #A3433A;   /* approved by Anvith 2026-11-20 (spec Section 7) */
+  --pos: #456B52;   /* approved 2026-11-20 (spec Section 7) */
+  --neg: #A3433A;   /* approved 2026-11-20 (spec Section 7) */
   --closed: #ECE9E4;
   --serif: "PT Serif", Georgia, serif;
   --sans: "Geist", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  /* Decision 209(8): one spacing scale for page layout (gaps between groups, labels and fields) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
 }
 
 * { box-sizing: border-box; }
@@ -43,6 +49,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--s
 .workbench { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 26px; border-bottom: 1px solid var(--hair); }
 .lab-name { font: 600 11px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
 .labs { display: flex; gap: 18px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.ml-import { margin-left: 18px; }      /* decision 197: "Import data", top level beside the main list */
 .lab { font: 400 12px/1 var(--sans); }
 .lab.active { color: var(--ink); padding-bottom: 4px; border-bottom: 1.5px solid var(--accent); }
 .lab.queued { color: var(--muted); cursor: default; }
@@ -377,7 +384,7 @@ svg .chart-label, svg .policy-label, svg .hline-label, svg .splice-label, svg .s
 /* Decision 90(7): S / M / L on every chart (static/js/chart_controls.js). The size is a data attribute on the chart
    (wide charts) or on its card (cards in a grid). Defaults keep each chart's earlier look. */
 .ch-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font: 400 11px var(--sans); color: var(--chart-ink); }
-.ch-ctl-row { display: flex; justify-content: flex-end; margin: 6px 0 -4px; }
+.ch-ctl-row { display: flex; justify-content: flex-end; margin: var(--sp-2) 0 var(--sp-1); }   /* 209(9): no overlap with the line under it */
 .ch-size, .ch-y { display: inline-flex; align-items: center; gap: 3px; }
 .ch-size button, .ch-y button { border: 1px solid var(--hair); background: transparent; color: var(--chart-ink); border-radius: 3px; min-width: 22px; height: 22px; padding: 0 6px; font: 500 11px var(--sans); cursor: pointer; }
 .ch-size button[aria-pressed="true"], .ch-y button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -419,6 +426,11 @@ svg .chart-label, svg .policy-label, svg .hline-label, svg .splice-label, svg .s
 /* Decision 142(2): the weekly export reminder: due in the muted caption, overdue in the warning colour */
 .export-line { margin: 6px 0 0; max-width: 90ch; }
 .export-line.export-overdue { color: var(--neg); }
+/* 209(2): the futures data status, one quiet line: neutral up to a week behind, amber after, red past three weeks */
+.data-status { margin: var(--sp-2) 0 0; max-width: 90ch; color: var(--muted); }
+.data-status.data-status-amber { color: var(--warn-text); }
+.data-status.data-status-red { color: var(--neg); }
+.data-status-what { border-bottom: 1px dotted currentColor; cursor: help; margin-left: var(--sp-1); }
 .home-tile .export-line { display: block; margin-top: 6px; }
 .home-tile .export-line[hidden] { display: none; }
 /* Decision 140(3): the stability readout; the unstable-slope note in the warning colour */
@@ -454,3 +466,46 @@ abbr.gl { text-decoration: underline dotted var(--muted-line); text-underline-of
 /* Decision 172(6): a Where-list attached inside a table cell, list item or definition keeps the cell's own spacing. */
 td.formula-block, th.formula-block, li.formula-block, dd.formula-block, div.formula-block.inline { margin: 0; }
 td.formula-block dl.where, li.formula-block dl.where, dd.formula-block dl.where { margin-top: 4px; }
+
+/* Decision 193(2): the shared hover card (static/js/hovercard.js), anchored to its term, inside the window. */
+.ml-hovercard { position: fixed; z-index: 1000; box-sizing: border-box; max-width: 360px; overflow-y: auto;
+  padding: 10px 12px; background: #FFFFFF; color: var(--ink); border: 1px solid var(--hair); border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(26, 24, 22, 0.16); font: 400 15px/1.45 var(--sans); text-align: left; white-space: normal;
+  overflow-wrap: break-word; pointer-events: auto; }
+.ml-hovercard[hidden] { display: none; }
+.ml-hovercard .hc-head { display: block; font-weight: 600; margin-bottom: 4px; }
+.ml-hovercard p { margin: 0 0 4px; }
+.ml-hovercard p:last-child { margin-bottom: 0; }
+.ml-hovercard .hc-line { color: var(--ink); }
+.ml-hovercard .hc-label { color: var(--muted); }
+abbr.gl, [data-card-factor], [data-card-ticker], [data-card-head] { cursor: help; }
+abbr.gl:focus-visible, [data-card-factor]:focus-visible, [data-card-ticker]:focus-visible, [data-card-head]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* decision 206(1): a saved portfolio's revealed holdout on the growth chart */
+.holdout-band rect { fill: #0B3D91; fill-opacity: 0.08; }
+.holdout-band .holdout-label { font-size: 11px; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+
+/* Decision 210(1): the shared picker */
+.pk { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; font: 400 13px/1.45 var(--sans); }
+.pk-box { position: relative; max-width: 36em; }
+.pk-search { width: 100%; font: 400 13px var(--sans); padding: 3px 6px; }
+.pk-results { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 0; list-style: none;
+  background: #fff; border: 1px solid var(--hair); box-shadow: 0 3px 10px rgba(0,0,0,0.12); max-height: 22em; overflow-y: auto; }
+.pk-opt { padding: 3px 8px; cursor: pointer; display: block; overflow-wrap: anywhere; }
+.pk-opt[aria-selected="true"], .pk-opt:hover { background: var(--closed); }
+.pk-type { color: var(--muted); font-size: 12px; }
+.pk-foot { padding: 3px 8px; color: var(--muted); font-size: 12px; }
+.pk-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.pk-group { max-width: 22em; font: 400 12.5px var(--sans); }
+.pk-paste-panel, .pk-save-panel { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: flex-start; }
+.pk-paste { width: min(36em, 100%); font: 400 12.5px var(--mono); }
+.pk-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; }
+.pk-chip { display: inline-flex; gap: var(--sp-1); align-items: baseline; border: 1px solid var(--hair); background: #fff;
+  border-radius: 10px; padding: 0 var(--sp-2); font: 500 12px/1.6 var(--mono); cursor: pointer; color: var(--ink); }
+.pk-chip:hover { border-color: var(--accent); }
+.pk-chip-x { color: var(--muted); }
+.pk-status { margin: 0; max-width: 90ch; }
+.pk-status:empty { display: none; }
+.pk-status.pk-warn { color: var(--warn-text); }
+.eq-open { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-3) 0; max-width: 36em; }

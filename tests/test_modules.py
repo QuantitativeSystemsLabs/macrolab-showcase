@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from macrolab import stats
+from macrolab import series as sr, stats
 from macrolab import tearsheet as ts
 from macrolab.app import app
 
@@ -93,7 +93,7 @@ def test_flat_period_square_is_not_zero_area():
 
 @pytest.mark.parametrize("slug,view,window", [
     ("aqmix", "daily", "latest"), ("aqmix", "daily", "full"), ("aqmix", "monthly", "full"),
-    ("militia-fixture", "monthly", "full"), ("kmlm", "monthly", "full"),
+    ("synthetic-manager", "monthly", "full"), ("kmlm", "monthly", "full"),
 ])
 def test_variance_squares_sum_to_annual_variance(client, slug, view, window):
     data = client.get(f"/api/returns/series/{slug}/tearsheet?view={view}&window={window}").json()
@@ -120,11 +120,11 @@ def test_variance_squares_sum_to_annual_variance(client, slug, view, window):
 def test_daily_groups_are_months_and_monthly_groups_are_years(client):
     daily = client.get("/api/returns/series/aqmix/tearsheet?view=daily").json()
     assert daily["series"]["groups"][0] == daily["series"]["dates"][0][:7]
-    monthly = client.get("/api/returns/series/militia-fixture/tearsheet").json()
+    monthly = client.get("/api/returns/series/synthetic-manager/tearsheet").json()
     assert [g["label"] for g in monthly["modules"]["variance"]["groups"]] == ["2021", "2022", "2023", "2024", "2025", "2026"]
 
 
-@pytest.mark.parametrize("slug,view", [("aqmix", "daily"), ("militia-fixture", "monthly"), ("kmlm", "monthly")])
+@pytest.mark.parametrize("slug,view", [("aqmix", "daily"), ("synthetic-manager", "monthly"), ("kmlm", "monthly")])
 def test_distribution_block_matches_stats(client, slug, view):
     data = client.get(f"/api/returns/series/{slug}/tearsheet?view={view}").json()
     d, r = data["modules"]["distribution"], np.array(data["series"]["r"])
@@ -141,11 +141,12 @@ def test_distribution_block_matches_stats(client, slug, view):
     assert d["small_sample"] is (len(r) < 36)
 
 
-def test_militia_distribution_values(client):
-    d = client.get("/api/returns/series/militia-fixture/tearsheet").json()["modules"]["distribution"]
-    assert d["width"] == 0.01
-    assert (d["up"], d["down"], d["flat"]) == (49, 20, 0)
-    assert d["var"] == pytest.approx(-0.0404, abs=1e-12)  # 5th percentile of the published months
+def test_manager_distribution_values(client):
+    d = client.get("/api/returns/series/synthetic-manager/tearsheet").json()["modules"]["distribution"]
+    r = np.array([row["r"] for row in sr.load("synthetic-manager")["returns"]])   # decision 199(3)
+    assert d["width"] in (0.005, 0.01, 0.02, 0.05)
+    assert (d["up"], d["down"], d["flat"]) == (int((r > 0).sum()), int((r < 0).sum()), int((r == 0).sum()))
+    assert d["var"] == pytest.approx(float(np.percentile(r, 5)), abs=1e-12)  # 5th percentile, linear interpolation
 
 
 def test_partial_months_excluded_from_modules(client):
@@ -174,7 +175,7 @@ def test_grouping_labels_by_hand():
 
 @pytest.mark.parametrize("slug,view,expected", [
     ("aqmix", "daily", ["day", "week", "month"]),
-    ("militia-fixture", "monthly", ["month", "quarter", "year"]),
+    ("synthetic-manager", "monthly", ["month", "quarter", "year"]),
 ])
 def test_every_grouping_sums_to_annual_variance(client, slug, view, expected):
     data = client.get(f"/api/returns/series/{slug}/tearsheet?view={view}").json()

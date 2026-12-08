@@ -9,7 +9,7 @@ File formats (one CSV per factor):
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as _replace
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,7 @@ class Factor:
     units: str
     description: str
     scale: float = 1.0  # FRED only: multiplier from level change to stored change (100: % -> bp)
+    built: str = ""    # decision 193(3): the card's "Built as" line (filled below by kind where not given)
 
     @property
     def level_col(self) -> str:
@@ -195,6 +196,48 @@ for _fid, (_a, _b) in INDUSTRY_LEGS.items():
                            "returns (Yahoo adjusted closes), no T-bill subtracted; an ETF spread (decision 191(4.1)).")
 INDUSTRY_IDS = list(INDUSTRY_LEGS)
 INDUSTRY_MISSING = "Industry ETF {t} not downloaded on this machine: run `update --source lab1_yahoo`"
+
+
+# Decision 193(3): every factor's "Built as" line, the hover card's third line, written here once (one source; the card
+# never holds a second text). Text only: no id, unit, date or number of the catalog changes.
+_PRICE_BUILT = ("the daily simple return of Yahoo's adjusted close (distributions reinvested); as a regressor on its own, "
+                "minus the per-period 3-month T-bill (DTB3, Section 5); as a leg of an ETF spread, no T-bill subtracted")
+
+
+def _built(f: Factor) -> str:
+    if f.id == SYNTHETIC_MARKET.id:
+        return "the series' own stored market path, one value per date (not real data)"
+    if f.kind == "price":
+        return _PRICE_BUILT
+    if f.id == "vixcls":
+        return ("the daily change of Cboe's VIX close (VIX_History.csv), in index points, placed on SPY's trading days; "
+                "Cboe's rows on days SPY did not trade are dropped")
+    if f.kind == "fred":
+        return (f"the daily change of the H.15 series {f.source_id} (FRED's CSV), in basis points, placed on SPY's trading "
+                "days; a carried-forward day and the day after it are left out of regressions (Section 4.2)")
+    if f.kind == "riskfree":
+        return ("the discount rate converted to a bond-equivalent yield, then to a per-period return, (1 + y)^(1/P) − 1 "
+                "(Section 5)")
+    if f.kind == "trend":
+        return ("daily: compounded over the fund's own interval (a fund date with no factor row left out); monthly: "
+                "compounded over calendar months; no T-bill subtracted")
+    if f.kind == "aqr":
+        return "monthly, matched by calendar month; months after AQR's last month left out; no T-bill subtracted"
+    if f.kind == "ff":
+        return ("French's percent returns divided by 100; daily: compounded over the series' own interval; monthly: by "
+                "calendar month; no T-bill subtracted")
+    if f.kind in ("etf", "industry"):
+        a, b = (ETF_LEGS.get(f.id) or INDUSTRY_LEGS[f.id])
+        return (f"{a.upper()} − {b.upper()}: {a.upper()}'s daily total return minus {b.upper()}'s over the series' own "
+                "interval (Yahoo adjusted closes); no T-bill subtracted")
+    return ""
+
+
+for _fid, _f in list(FACTORS.items()):
+    if not _f.built:
+        FACTORS[_fid] = _replace(_f, built=_built(_f))
+for _name in ("SYNTHETIC_MARKET", "TSMOM", "AQR_TSMOM"):
+    globals()[_name] = FACTORS[globals()[_name].id]
 
 
 def industry_id(etf: str | None) -> str | None:
@@ -367,13 +410,43 @@ def exclusion_mask(filled) -> np.ndarray:
     return f | after
 
 
+_RF_CACHE: dict[tuple, dict] = {}
+
+
+class RiskFreeMissing(ValueError):
+    """Decision 212: a date the stored 3-month T-bill (DTB3) does not cover; answered 400 in words, never 500."""
+
+
 def risk_free_for(fund_dates, frequency: str, factors_dir: Path = FACTORS_DIR) -> np.ndarray:
-    """Per-period risk-free returns for a fund's dates, by the Section 5 rules (in stats.py)."""
-    dtb3 = load_factor("dtb3", factors_dir)["discount_pct"]
-    return stats.align_risk_free(
-        [d.date() for d in dtb3.index], dtb3.to_numpy(),
-        [pd.Timestamp(d).date() for d in fund_dates], frequency,
-    )
+    """Per-period risk-free returns for a fund's dates, by the Section 5 rules (in stats.py).
+
+    Decision 212: each date's rate depends only on that date and the stored DTB3 file, so the rates already worked out
+    are kept per file (its path, size and modification time) and frequency, and only new dates are aligned; a book of
+    500 holdings no longer reloads and realigns the T-bill 500 times. The values are those `align_risk_free` gives."""
+    path = Path(factors_dir) / "dtb3.csv"
+    try:
+        st = path.stat()
+        key = (str(path.resolve()), st.st_size, st.st_mtime_ns, frequency)
+    except OSError:
+        key = None
+    targets = [pd.Timestamp(d).date() for d in fund_dates]
+    memo = _RF_CACHE.get(key) if key else None
+    if memo is None:
+        dtb3 = load_factor("dtb3", factors_dir)["discount_pct"]
+        memo = {"dates": [d.date() for d in dtb3.index], "values": dtb3.to_numpy(), "rf": {}}
+        if key:
+            if len(_RF_CACHE) > 16:
+                _RF_CACHE.clear()
+            _RF_CACHE[key] = memo
+    rf = memo["rf"]
+    missing = sorted({t for t in targets if t not in rf})
+    if missing:
+        try:
+            rf.update(zip(missing, stats.align_risk_free(memo["dates"], memo["values"], missing, frequency)))
+        except ValueError as exc:
+            raise RiskFreeMissing(f"The 3-month T-bill (DTB3) is not stored for these dates ({exc}); returns in excess "
+                                  "of the T-bill need it. Choose a period inside the stored T-bill's history.") from None
+    return np.array([rf[t] for t in targets], dtype=float)
 
 
 # ---------------------------------------------------------------------------

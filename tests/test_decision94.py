@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from macrolab import calendar_link, macro_us
 from macrolab.app import app
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 # Decision 124(2): how this file stays revision-proof against publishers' revisions.
 REVISION_WINDOW = 'values compared with the same stored history or API answer; periods, labels and refusals; no fixed value'
 
@@ -24,6 +25,7 @@ def read(name):
     return (JS / name).read_text(encoding="utf-8")
 
 
+@nd.needs("data/macro/us/")
 def test_us_answer_has_name_and_a_credit_naming_bls_and_bea(client):
     j = client.get("/api/curves/macro/us?date=2026-11-23").json()
     assert j["name"] == "United States"
@@ -74,6 +76,7 @@ from macrolab import macro_compare as mc
 from macrolab import macro_intl
 
 
+@nd.needs("data/macro/us/", "data/macro/ea/")
 def test_compare_api_periods_both_publish_no_carry_forward(client):
     j = client.get("/api/curves/macro-compare?a=us&b=ea&indicator=headline").json()
     ha, hb = mc.history("us", "headline")["series"], mc.history("ea", "headline")["series"]
@@ -84,12 +87,14 @@ def test_compare_api_periods_both_publish_no_carry_forward(client):
         assert a == ha[p] and b == hb[p] and abs(d - (a - b)) <= 1e-12
 
 
+@nd.needs("data/macro/uk/", "data/macro/de/")
 def test_compare_api_gdp_quarterly_and_range(client):
     j = client.get("/api/curves/macro-compare?a=uk&b=de&indicator=gdp&from=2025-Q1&to=2026-Q2").json()
     assert j["frequency"] == "quarterly" and j["periods"][0] == "2025-Q1" and j["periods"][-1] == "2026-Q2"
     assert all("-Q" in p for p in j["periods"])
 
 
+@nd.needs("data/macro/us/", "data/macro/ea/")
 def test_compare_api_not_stored_side_and_refusals(client):
     j = client.get("/api/curves/macro-compare?a=us&b=jp&indicator=core").json()
     assert j["b"] == {"country": "jp", "name": "Japan", "status": "not stored"} and j["periods"] == []
@@ -99,6 +104,7 @@ def test_compare_api_not_stored_side_and_refusals(client):
     assert client.get("/api/curves/macro-compare?a=us&b=ea&from=2020").status_code == 400
 
 
+@nd.needs("data/policy/fed.csv", "data/policy/ecb.csv")
 def test_policy_history_month_end_midpoint():
     h = mc.history("us", "policy")
     assert h["series"]["2026-10"] == 3.875 and "midpoint" in h["definition"]
@@ -107,6 +113,7 @@ def test_policy_history_month_end_midpoint():
     assert mc.history("ea", "policy")["series"].index[-1] >= "2026-11"
 
 
+@nd.needs("data/macro/jp/")
 def test_every_panel_row_carries_decision_43_marks(client):
     jp = client.get("/api/curves/macro/jp?date=2026-11-23").json()
     cpi = next(r for r in jp["rows"] if r["key"] == "cpi")
@@ -132,6 +139,7 @@ def test_page_wiring(client):
     assert 'provide("mc"' in js and 'provide("mcv"' in js and "/api/curves/macro-compare?a=" in js
 
 
+@nd.needs("data/macro/", "data/policy/fed.csv", "data/policy/ecb.csv")
 def test_js_python_parity_on_the_differences(client):
     """The chart's A − B (JavaScript diffSeries) against the API's (Python), Section 3 tolerance."""
     cases = [("us", "ea", "headline"), ("uk", "de", "gdp"), ("jp", "us", "unemployment"), ("us", "ea", "policy")]
@@ -161,6 +169,7 @@ from types import SimpleNamespace
 from macrolab import cli
 
 
+@nd.needs("data/macro/")
 def test_measure_family_on_every_inflation_row(client):
     want = {"us": "national", "jp": "national", "uk": "harmonised", "de": "harmonised", "fr": "harmonised",
             "it": "harmonised", "ea": "harmonised"}

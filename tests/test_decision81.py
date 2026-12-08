@@ -15,6 +15,7 @@ from scipy import stats as sps
 
 from macrolab import fallback as fb, net, regression as rg, series as sr, synthetic as syn, tearsheet as ts
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC)
@@ -25,6 +26,7 @@ SLOT = "2026-11-23T12:41Z"
 # 81(1): run titles and the fallback rule
 # ---------------------------------------------------------------------------
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_workflow_names_its_runs():
     wf = (PROJECT_ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
     assert "run-name: ${{ (inputs.full_history && inputs.full_history != 'none') && " \
@@ -43,10 +45,11 @@ class Gh:
 
 def decide(tmp_path, runs):
     gh = Gh(runs)
-    ev = fb.check(NOW, environ={"COMPUTERNAME": "LABORATORY"}, gh=gh, log_dir=tmp_path, log=lambda e: None)
+    ev = fb.check(NOW, environ={"COMPUTERNAME": "PRIMARY-PC", "MACROLAB_PRIMARY_MACHINE": "PRIMARY-PC"}, gh=gh, log_dir=tmp_path, log=lambda e: None)
     return ev, gh
 
 
+@nd.needs(".github/workflows/refresh.yml")
 @pytest.mark.parametrize("run, covered", [
     ({"createdAt": "2026-11-23T13:27:04Z", "event": "workflow_dispatch",
       "displayTitle": "Data refresh (full_history=us_macro)"}, False),            # a full-history run never covers
@@ -63,6 +66,7 @@ def test_which_runs_cover_a_slot(tmp_path, run, covered):
     assert (["workflow", "run", "refresh.yml"] in gh.calls) is (not covered)
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_ignored_runs_are_named_in_the_reason(tmp_path):
     ev, _ = decide(tmp_path, [{"createdAt": "2026-11-23T13:27:04Z", "event": "workflow_dispatch",
                                "displayTitle": "Data refresh (full_history=us_macro)"}])
@@ -71,7 +75,7 @@ def test_ignored_runs_are_named_in_the_reason(tmp_path):
 
 def test_latest_zip_used_keeps_only_the_file_name(tmp_path):
     from macrolab import update as up
-    meta = {"latest_zip_used": r"AppData\Local\Temp\x\latest-yield-curve-data.zip"}
+    meta = {"latest_zip_used": r"C:\Users\someone\AppData\Local\Temp\x\latest-yield-curve-data.zip"}
     out = up.meta_bytes(tmp_path / "m.json", meta).decode("utf-8")
     assert "AppData" not in out and '"latest_zip_used": "latest-yield-curve-data.zip"' in out
     assert net.clean_fetched_from({"latest_zip_used": "latest-yield-curve-data.zip"})["latest_zip_used"] == \

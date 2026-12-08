@@ -1,4 +1,3 @@
-import csv
 import json
 from pathlib import Path
 
@@ -28,6 +27,13 @@ def _no_real_update_lock(tmp_path, monkeypatch):
     monkeypatch.setattr(lock, "LOCK_PATH", tmp_path / ".update.lock.test")
     # Decision 119: imported instruments too (data/instruments/, git-ignored) go to the test's own folder.
     monkeypatch.setattr(instrument_import, "OUT_DIR", tmp_path / "instruments.test")
+    # Decision 197: the import page's store (data/imports/) too.
+    from macrolab import imports
+    monkeypatch.setattr(imports, "import_dir", lambda: tmp_path / "imports.test")
+    # Decision 210: saved lists (data/lists/) and the futures staging folder too.
+    monkeypatch.setenv("MACROLAB_LISTS_DIR", str(tmp_path / "lists.test"))
+    from macrolab import app as _app
+    monkeypatch.setattr(_app, "_fut_stage_dir", lambda: tmp_path / "futures_staging.test")
 
 
 @pytest.fixture(scope="session")
@@ -41,23 +47,9 @@ def four(hand):
     return hand["four_months"]
 
 
-@pytest.fixture(scope="session")
-def militia():
-    """Monthly returns (decimals) grouped by year, plus the published totals in percent."""
-    by_year: dict[int, list[float]] = {}
-    with open(FIXTURES / "militia_monthly.csv", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            by_year.setdefault(int(row["year"]), []).append(float(row["return_pct"]) / 100.0)
-    published: dict[str, float] = {}
-    with open(FIXTURES / "militia_published_totals.csv", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            published[row["year"]] = float(row["published_total_pct"])
-    return {"by_year": by_year, "published": published}
-
-
 # Decision 143(4): Lab 1's 16 files are git-ignored and built on each machine by the local refresh. Where any is
-# missing (the Surface right after the pull that untracks them, a fresh clone), the tests that read them are skipped
-# with the reason, never failed; where they exist (the Beelink), they run as before.
+# missing (another machine right after the pull that untracks them, a fresh clone), the tests that read them are skipped
+# with the reason, never failed; where they exist (the primary machine), they run as before.
 LAB1_FILES = (["series/aqmix.json", "series/dbmf.json", "series/kmlm.json"]
               + [f"factors/{x}.csv" for x in ("spy spy_monthly qqq mtum uup gld uso dfii10 t10yie dgs2 dgs10 dtb3 "
                                               "vixcls").split()])
@@ -81,3 +73,18 @@ def pytest_collection_modifyitems(config, items):
         nodeid = item.nodeid.split("[")[0].replace("\\", "/")
         if nodeid in listed:
             item.add_marker(mark)
+
+
+# Decision 214(1): the `needs` mark (tests/needs.py). A test marked with what it reads skips, naming it, when that is
+# absent (stored data, the private BH Macro table, a file the public copy leaves out); where present it runs as before.
+def pytest_configure(config):
+    config.addinivalue_line("markers", "needs(*paths): skips with a reason when a path the test reads is absent "
+                                       "(decision 214(1), tests/needs.py)")
+
+
+def pytest_runtest_setup(item):
+    from needs import skip_reason
+    paths = [p for m in item.iter_markers("needs") for p in m.args]
+    why = skip_reason(*paths) if paths else None
+    if why:
+        pytest.skip(why)

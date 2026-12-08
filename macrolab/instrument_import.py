@@ -1,6 +1,6 @@
 """Lab 3, L3-0: the general instrument import (decisions 113(2)(b), 113(3)(e); blueprint v1.1 §2.4).
 
-Any return series Anvith has (a stock, a bond, a future, an ETF, anything) is imported from a CSV of a date column and
+Any return series the user has (a stock, a bond, a future, an ETF, anything) is imported from a CSV of a date column and
 one value column, with its declared fields:
 
     instrument_type   futures, stock, ETF, bond, other
@@ -93,42 +93,37 @@ class Instrument:
 
 
 def parse(text: str, declared: Declared) -> Instrument:
-    """The CSV text -> an Instrument, or Refused with the reason."""
+    """The CSV text -> an Instrument, or Refused with the reason. Decision 197(9): read by the import page's parser
+    (imports.parse_table, strict: the first refused row refuses the file); the declared fields and the refusals'
+    wording are this command's own."""
     declared.check()
-    from io import StringIO
-    try:
-        df = pd.read_csv(StringIO(text))
-    except (ValueError, pd.errors.ParserError) as exc:
-        raise Refused(f"not a CSV: {exc}") from None
-    if len(df.columns) < 2:
+    from . import imports
+    header = text.splitlines()[0].split(",") if text.strip() else []
+    if len(header) < 2:
         raise Refused("needs a date column and one value column")
-    dcol, vcol = df.columns[0], df.columns[1]
+    dcol, vcol = header[0].strip(), header[1].strip()
+    settings = {"delimiter": ",", "date_column": dcol, "date_format": "ymd", "value_column": vcol,
+                "input": declared.series, "unit": declared.return_unit or "decimal", "frequency": declared.frequency,
+                "currency": "USD"}
     try:
-        dates = [d.date() for d in pd.to_datetime(df[dcol], format="%Y-%m-%d")]
-    except (ValueError, TypeError):
-        raise Refused(f"column {dcol!r}: dates are not YYYY-MM-DD") from None
-    vals = pd.to_numeric(df[vcol], errors="coerce")
-    if vals.isna().any():
-        raise Refused(f"column {vcol!r}: a non-numeric value on {dates[int(vals.isna().to_numpy().argmax())]}")
-    if len(set(dates)) != len(dates):
-        dup = next(d for d in dates if dates.count(d) > 1)
-        raise Refused(f"duplicate date {dup}")
-    order = sorted(range(len(dates)), key=lambda i: dates[i])
-    dates = [dates[i] for i in order]
-    v = [float(vals.iloc[i]) for i in order]
+        t = imports.parse_table(text.encode("utf-8"), settings, strict=True, month_end=False)
+    except imports.ImportError_ as exc:
+        r = getattr(exc, "refusal", None)
+        if r is None:
+            if "date column" in str(exc):
+                raise Refused(f"column {dcol!r}: dates are not YYYY-MM-DD") from None
+            raise Refused(str(exc)) from None
+        raise Refused({"date": f"column {dcol!r}: dates are not YYYY-MM-DD",
+                       "number": f"column {vcol!r}: a non-numeric value on {r['date']}",
+                       "duplicate": f"duplicate date {r['date']}",
+                       "price": f"a non-positive price on {r['date']}",
+                       "return": f"a return at or below −100% on {r['date']}"}[r["kind"]]) from None
     if declared.series == "price":
-        if any(x <= 0 for x in v):
-            raise Refused(f"a non-positive price on {dates[next(i for i, x in enumerate(v) if x <= 0)]}")
-        rets, rdates = [v[i] / v[i - 1] - 1 for i in range(1, len(v))], dates
+        dates = [dt.date.fromisoformat(d) for d in t["prices"]["dates"]]     # the prices' dates, as stored before
     else:
-        scale = 0.01 if declared.return_unit == "percent" else 1.0
-        rets = [x * scale for x in v]
-        if any(r <= -1 for r in rets):
-            raise Refused(f"a return at or below −100% on {dates[next(i for i, r in enumerate(rets) if r <= -1)]}")
-        rdates = dates
-    limit = FREQUENCIES[declared.frequency]
-    gaps = [(a.isoformat(), b.isoformat()) for a, b in zip(dates, dates[1:]) if (b - a).days > limit]
-    return Instrument(declared=declared, dates=rdates, returns=rets, gaps=gaps)
+        dates = [dt.date.fromisoformat(d) for d in t["dates"]]
+    gaps = [(g["from"], g["to"]) for g in t["gaps"]]
+    return Instrument(declared=declared, dates=dates, returns=list(t["returns"]), gaps=gaps)
 
 
 def import_file(path: Path, declared: Declared, out_dir: Path | None = None, write: bool = True) -> Instrument:

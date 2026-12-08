@@ -23,9 +23,10 @@ test("the export line: due as a reminder, overdue as a warning, nothing when cur
 });
 
 test("the line's places: /factors beside the page status, the home page's Factor Lab tile", () => {
-  assert.ok(read("static/factors.html").includes('<p class="caption export-line" id="fx-export-line" hidden></p>'));
-  assert.ok(read("static/home.html").includes('<span class="caption export-line" id="home-factor-export" hidden></span>'));
-  assert.ok(read("static/js/factors.js").includes('renderExportLine($("fx-export-line"), book.export_status)'));
+  // 209(2) supersedes the reminder's markup: the quiet data-status line, on /factors and the home tile
+  assert.ok(read("static/factors.html").includes('<p class="caption data-status" id="fx-export-line">'));
+  assert.ok(read("static/home.html").includes('<span class="caption data-status" id="home-factor-export" hidden></span>'));
+  assert.ok(read("static/js/factors.js").includes('renderDataStatus($("fx-export-line"), s)'));
   assert.ok(read("static/js/home.js").includes('fetch("/api/factors/export-status")'));
 });
 

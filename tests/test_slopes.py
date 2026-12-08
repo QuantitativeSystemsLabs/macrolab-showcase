@@ -15,6 +15,7 @@ from macrolab import curves as cv
 from macrolab import curves_basis as cb
 from macrolab import curves_slopes as cs
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 client = TestClient(app)
 
@@ -36,6 +37,7 @@ def level(code, day, spread="2s10s", basis="native"):
 @pytest.mark.parametrize("code, day, expected", [("us", "2019-11-20", 17.0), ("de", "2019-11-20", 30.0),   # 111(2)
                                                  ("uk", "2026-11-19", None), ("jp", "2026-11-19", None)])
 def test_hand_checked_2s10s(code, day, expected):
+    nd.require(f"data/curves/{code}.csv")                       # decision 214(1)
     r = row(code, day)
     by_hand = (float(r["10Y"]) - float(r["2Y"])) * 100
     if expected is not None:
@@ -43,6 +45,7 @@ def test_hand_checked_2s10s(code, day, expected):
     assert level(code, day) == pytest.approx(by_hand)
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv")
 def test_us_and_de_values_by_hand():
     # decision 111(2): a final observation (2019), not a recent one a publisher can revise
     assert (float(row("us", "2019-11-20")["2Y"]), float(row("us", "2019-11-20")["10Y"])) == (1.56, 1.73)
@@ -102,6 +105,7 @@ def test_inversion_state_and_start():
     assert st["since_series_start"] is True and st["since"] == idx[0].strftime("%Y-%m-%d")
 
 
+@nd.needs("data/curves/us.csv")
 def test_us_2s10s_positive_since_2019_08_30():
     # A final date (decision 111(2)): the 2019 inversion ended on 30 Aug 2019.
     out = cs.labels("2s10s", "native", 20, dt.date(2019, 11, 20), ["us"])["countries"]["us"]
@@ -112,6 +116,7 @@ def test_us_2s10s_positive_since_2019_08_30():
 # No fills, basis
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/uk.csv", "data/curves/de.csv")
 def test_no_fill_gaps():
     us = cs.spread_series(cs.legs("us", "5s30s"))
     gap = us.loc["2002-02-19":"2006-02-08"]
@@ -123,6 +128,7 @@ def test_no_fill_gaps():
     assert all(v is None for v in j["countries"]["us"]["values"]) and all(v is not None for v in j["countries"]["de"]["values"])
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_comparison_basis():
     for code in ("us", "uk", "jp"):
         conv = cb.convert(code, cv.load_curve(code)[0].loc["2026-11-02":"2026-11-19"])
@@ -141,6 +147,7 @@ def test_comparison_basis():
 # API and the card line
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/jp.csv")
 def test_slopes_api_shapes():
     j = client.get("/api/curves/slopes?spread=2s10s&basis=native&countries=us,de&from=2019-11-18&to=2019-11-20").json()
     assert j["spread"] == "2s10s" and j["basis"] == "native" and j["unit"] == "bp" and j["label"] == "10-year minus 2-year, bp"
@@ -155,6 +162,7 @@ def test_slopes_api_shapes():
     assert client.get("/api/curves/slopes?countries=it").status_code == 404      # no Italian curve (decision 101(9))
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_labels_api_shapes_and_override():
     j = client.get("/api/curves/slopes/labels?spread=2s10s&basis=native&w=20&date=2026-11-21").json()   # a Saturday
     us = j["countries"]["us"]

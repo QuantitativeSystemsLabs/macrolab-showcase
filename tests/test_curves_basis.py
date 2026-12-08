@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from macrolab import curves as cv
 from macrolab import curves_basis as cb
 from macrolab.app import app
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 FIX = Path(__file__).parent / "fixtures" / "curves"
 US_LIKE = ["1M", "2M", "3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "20Y", "30Y"]
@@ -77,6 +78,7 @@ def test_bootstrap_round_trip_reproduces_par_at_published_tenors(method):
             assert abs(rebuilt[np.searchsorted(grid, t)] - v) < 1e-10, label
 
 
+@nd.needs("data/curves/us.csv")
 def test_round_trip_through_bootstrap_output_on_the_stored_us_curve():
     df, _ = cv.load_curve("us")
     last = df.iloc[[-1]]
@@ -110,6 +112,7 @@ def test_pchip_never_overshoots_between_published_tenors():
         assert interp[inside].min() >= lo - 1e-12 and interp[inside].max() <= hi + 1e-12, (xs[i], xs[i + 1])
 
 
+@nd.needs("data/curves/us.csv")
 def test_pchip_linear_gap_is_reported():
     df, _ = cv.load_curve("us")
     gaps = cb.pchip_linear_gaps(cb.convert("us", df))
@@ -132,6 +135,7 @@ def test_grid_stops_at_the_longest_published_tenor():
     assert b.zero_annual.columns.max() == 20.0
 
 
+@nd.needs("data/curves/jp.csv")
 def test_japan_starts_at_one_year_and_holds_the_one_year_par_flat_to_half_a_year():
     df, _ = cv.load_curve("jp")
     conv = cb.convert("jp", df.iloc[[-1]])
@@ -143,6 +147,7 @@ def test_japan_starts_at_one_year_and_holds_the_one_year_par_flat_to_half_a_year
     assert conv.methodology["status"] == "approximate"
 
 
+@nd.needs("data/curves/us.csv")
 def test_us_ten_year_on_the_stored_curve():
     df, _ = cv.load_curve("us")
     conv = cb.convert("us", df)
@@ -157,6 +162,7 @@ def test_us_ten_year_on_the_stored_curve():
 # UK and Germany
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/uk.csv")
 def test_uk_is_converted_from_continuous_compounding():
     df, _ = cv.load_curve("uk")
     conv = cb.convert("uk", df)
@@ -166,6 +172,7 @@ def test_uk_is_converted_from_continuous_compounding():
     assert conv.annual.loc[day, 10.0] == pytest.approx(0.71795, abs=5e-5)
 
 
+@nd.needs("data/curves/de.csv")
 def test_germany_is_used_as_published_with_the_inferred_label():
     df, _ = cv.load_curve("de")
     conv = cb.convert("de", df)
@@ -174,6 +181,7 @@ def test_germany_is_used_as_published_with_the_inferred_label():
     assert conv.methodology["label"] == "annual compounding inferred from the Bundesbank's par memo row; not stated"
 
 
+@nd.needs("data/curves/de.csv")
 def test_bundesbank_svensson_parameters_give_the_published_zeros():
     p = cb.BBK_PARAMS_2026_11_20
     assert cb.svensson_zero(10, *p) == pytest.approx(3.39, abs=0.005)
@@ -235,6 +243,7 @@ def test_ecb_url_uses_the_exact_keys():
                                              "M.DE.L.L40.CI.0000.EUR.N.Z?format=csvdata&detail=dataonly")
 
 
+@nd.needs("data/curves/ecb_irs.csv")
 def test_stored_ecb_series():
     df, meta = cv.load_ecb()
     assert list(df.columns) == ["FR", "IT", "DE"]
@@ -246,6 +255,7 @@ def test_stored_ecb_series():
 # API and page
 # ---------------------------------------------------------------------------
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_compare_api(client):
     r = client.get("/api/curves/compare")
     assert r.status_code == 200
@@ -267,12 +277,14 @@ def test_compare_api(client):
     assert "pchip_linear_gaps_bp" in j["countries"][0] and "pchip_linear_gaps_bp" not in j["countries"][1]
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_compare_nearest_earlier_date(client):
     j = client.get("/api/curves/compare?date=2026-11-11").json()     # Veterans Day: no US Treasury curve
     us = j["countries"][0]
     assert us["date"] == "2026-11-10" and us["date_rule"].startswith("nearest earlier date")
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv")
 def test_spreads_api(client):
     j = client.get("/api/curves/spreads?pair=us-de&tenor=10").json()
     assert j["units"] == "basis points" and j["default_tenors"] == [2.0, 10.0, 30.0]
@@ -288,6 +300,7 @@ def test_spreads_api(client):
     assert client.get("/api/curves/spreads?pair=us-de&from=2026-13-01").status_code == 400
 
 
+@nd.needs("data/curves/ecb_irs.csv")
 def test_monthly_spreads_api(client):
     j = client.get("/api/curves/spreads/monthly?pair=fr-de").json()
     assert j["credit"] == "Source: ECB" and j["frequency"] == "monthly"
@@ -298,6 +311,7 @@ def test_monthly_spreads_api(client):
     assert client.get("/api/curves/spreads/monthly?pair=es-de").status_code == 404
 
 
+@nd.needs("data/curves/us.csv", "data/curves/de.csv", "data/curves/uk.csv", "data/curves/jp.csv")
 def test_new_routes_do_not_shadow_the_country_routes(client):
     assert client.get("/api/curves/us").json()["country"] == "us"
     assert client.get("/api/curves/compare").json()["countries"]

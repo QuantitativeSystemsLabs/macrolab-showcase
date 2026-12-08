@@ -18,56 +18,86 @@
     <header class="masthead">
       <div class="title-block">
         <h1 class="fund-name">Portfolio Risk</h1>
-        <p class="subtitle">A book's risk, value at risk, factor exposures, stress tests, geometry and the regime monitor
-          (Lab 3)</p>
-        <p class="caption export-line" id="fx-export-line" hidden></p>
+        <p class="subtitle">Measure a book's risk, exposures and stress, under the risk model you choose.</p>
+        <!-- 209(2): the data status, one quiet line (neutral up to a week behind, amber after, red past three weeks) -->
+        <p class="caption data-status" id="fx-export-line"><span id="fx-export-text" data-status-text>Futures prices: checking…</span>
+          <span class="data-status-what" tabindex="0" data-card-head="The weekly futures export"
+            data-card-body="Futures prices come from files you export from TradingView each week (each future back-adjusted and not, plus the dollar index) and import on the Import data page. Portfolio Risk measures a book's risk on the prices stored, so a stale store means risk measured on old prices. Stocks and funds refresh on their own.">what is this?</span></p>
       </div>
     </header>
 
-    <!-- 151(3): the section links and the model bar stay at the top while scrolling (at phone width the links scroll
-         with the page and the bar collapses to one row); the sample, book and link controls scroll with the page. -->
+    <!-- 209(3): the section links, one row, sticky under the menu bar when scrolling -->
     <nav class="cv-toc fx-toc" id="fx-toc" aria-label="Sections">
       <a href="#book">Book</a><a href="#risk">Risk</a><a href="#exposures">Regression model (exposures)</a><a href="#rolling">Rolling betas</a>
       <a href="#hypothetical">Hypothetical book</a><a href="#book-exposure">Book exposure</a><a href="#stress">Stress</a>
-      <a href="#var">VaR and expected shortfall</a><a href="#geometry">Geometry</a><a href="#regime">Regime</a><a href="#trend">CTA trend</a>
+      <a href="#var">VaR and expected shortfall</a><a href="#episodes">Historical episodes</a><a href="#geometry">Geometry</a><a href="#regime">Regime</a><a href="#trend">CTA trend</a>
       <a href="#data">Data</a>
     </nav>
-    <section class="fx-modelbar" id="fx-modelbar" aria-label="Model">
+    <!-- 209(4): the controls in three labelled groups (side by side on a wide screen, stacked on a narrow one); at phone
+         width they collapse to one row that opens them -->
+    <section class="fx-modelbar" id="fx-modelbar" aria-label="Settings">
       <button type="button" class="pin-btn fx-mb-toggle" id="fx-mb-toggle" aria-expanded="false" aria-controls="fx-mb-body"><span id="fx-mb-summary">Model: NQ · 1 of 7 · 252d daily</span> ▾</button>
-      <div class="fx-mb-body" id="fx-mb-body">
-        <label class="fx-mb-inst">Instrument <select id="fx-ex-series" aria-label="Instrument"></select></label>
-        <!-- 152(5): the window and the frequency sit in the bar beside the model -->
-        <span class="fx-mb-window"><label>Window
-          <select id="fx-window">
-            <option value="30">30 days</option><option value="60">60 days</option>
-            <option value="252">252 days</option><option value="756">3 years (756)</option>
-            <option value="custom">custom days…</option><option value="range">date range…</option>
-          </select></label>
-          <input type="number" id="fx-window-days" min="2" max="20000" step="1" aria-label="Window in trading days" hidden>
-          <span id="fx-window-range" hidden><label>From <input type="date" id="fx-from"></label>
-            <label>To <input type="date" id="fx-to" title="empty: the latest common date"></label></span></span>
-        <span class="fx-group" role="group" aria-label="Frequency">
-          <label><input type="radio" name="fx-freq" value="daily"> daily</label>
-          <label><input type="radio" name="fx-freq" value="weekly"> weekly</label>
-        </span>
-        <span class="fx-fs-wrap" id="fx-fs-wrap" role="group" aria-label="Factors in the model" title="Decisions 136(2), 145(2), 151(3): the one place the model is set; it drives the Regression model, Book exposure, Stress and Geometry">Factors in the model:
-          <span id="fx-fs-boxes"></span></span>
-        <label class="fx-fs-rows" title="Decision 138(6): dropping a factor changes the model, not the sample">Rows
-          <select id="fx-fs-rows" aria-label="Rows for a factor subset">
-            <option value="shared">shared by all factors</option>
-            <option value="all">all available for the chosen factors</option></select></label>
-        <button type="button" class="pin-btn" id="fx-fs-reset">Reset</button>
-        <span class="fx-mb-count" id="fx-fs-label">Model: 1 of 7</span>
-        <a href="#fx-excl" class="fx-mb-excl" id="fx-mb-excl" hidden title="The sample differs from the default: open the Sample group's exclusions">· exclusions changed</a>
+      <div class="fx-mb-body fx-groups" id="fx-mb-body">
+        <fieldset class="fx-tgroup" data-group="book">
+          <legend>Book</legend>
+          <label class="fx-field fx-mb-book"><span class="fx-flabel">Book</span>
+            <select id="fx-book-pick" aria-label="Book"><option value="">hypothetical rows</option></select>
+            <span class="fx-fhelp">the hypothetical rows below, or a book saved on the Import data page (<a href="/import#im-books">import a holdings file</a>)</span></label>
+          <label class="fx-field fx-mb-acct"><span class="fx-flabel">Hypothetical book's account value (USD)</span>
+            <input type="number" id="fx-mb-acct" min="0" step="1000" aria-label="Account value (USD)">
+            <span class="fx-fhelp">what Book, Risk and VaR divide by for their % figures</span></label>
+          <div class="fx-field fx-acct-wrap"><label><span class="fx-flabel">Account value for % figures (USD)</span>
+            <input type="number" id="fx-acct" min="0" step="1000"></label>
+            <button type="button" class="pin-btn" id="fx-acct-reset">Reset</button>
+            <span class="fx-fhelp" id="fx-acct-scope">applies to Stress and the Book exposure bars; Book, Risk and VaR use the hypothetical book's account value</span>
+            <span class="fx-fhelp" id="fx-acct-note"></span></div>
+        </fieldset>
+        <fieldset class="fx-tgroup" data-group="model">
+          <legend>Risk model</legend>
+          <label class="fx-field fx-mb-model"><span class="fx-flabel">Model</span>
+            <select id="fx-model" aria-label="Risk model"></select>
+            <span class="fx-fhelp">the factor model the exposures, stress, geometry and episodes use</span></label>
+          <div class="fx-field fx-fs-wrap" id="fx-fs-wrap" role="group" aria-label="Factors in the model"><span class="fx-flabel">Factors in the model</span>
+            <span id="fx-fs-boxes"></span></div>
+          <label class="fx-field fx-fs-rows"><span class="fx-flabel">Rows</span>
+            <select id="fx-fs-rows" aria-label="Rows for a factor subset">
+              <option value="shared">shared by all factors</option>
+              <option value="all">all available for the chosen factors</option></select>
+            <span class="fx-fhelp">dropping a factor changes the model, not the sample</span></label>
+          <div class="fx-field fx-fs-foot"><button type="button" class="pin-btn" id="fx-fs-reset">Reset</button>
+            <span class="fx-mb-count" id="fx-fs-label">Model: 1 of 7</span>
+            <a href="#fx-excl" class="fx-mb-excl" id="fx-mb-excl" hidden>· exclusions changed</a></div>
+        </fieldset>
+        <fieldset class="fx-tgroup" data-group="window">
+          <legend>Instrument and window</legend>
+          <label class="fx-field fx-mb-inst"><span class="fx-flabel">Instrument</span>
+            <select id="fx-ex-series" aria-label="Instrument"></select>
+            <span class="fx-fhelp">the series the regression model, rolling betas and plane use</span></label>
+          <div class="fx-field fx-mb-window"><label><span class="fx-flabel">Window</span>
+            <select id="fx-window">
+              <option value="30">30 days</option><option value="60">60 days</option>
+              <option value="252">252 days</option><option value="756">3 years (756)</option>
+              <option value="custom">custom days…</option><option value="range">date range…</option>
+            </select></label>
+            <input type="number" id="fx-window-days" min="2" max="20000" step="1" aria-label="Window in trading days" hidden>
+            <span id="fx-window-range" hidden><label>From <input type="date" id="fx-from"></label>
+              <label>To <input type="date" id="fx-to" title="empty: the latest common date"></label></span></div>
+          <div class="fx-field"><span class="fx-flabel">Returns</span>
+            <span class="fx-group" role="group" aria-label="Frequency">
+              <label><input type="radio" name="fx-freq" value="daily"> daily</label>
+              <label><input type="radio" name="fx-freq" value="weekly"> weekly</label>
+            </span></div>
+        </fieldset>
       </div>
       <p class="fx-chain" id="fx-chain" aria-label="Book, exposure, stress and VaR"></p>
     </section>
-    <section class="fx-controls" id="fx-controls" aria-label="Settings">
-        <!-- 145(6): labelled groups, one per line, stacking in portrait; the regime controls sit in the Regime
-             section and the factor set in the Regression model section. -->
+    <!-- 209(6): the sample exclusions and the link buttons behind a closed "More settings" -->
+    <details class="fx-more" id="fx-more">
+      <summary>More settings</summary>
+      <section class="fx-controls" id="fx-controls" aria-label="More settings">
         <div class="fx-cgroup" data-group="sample" role="group" aria-labelledby="fx-g-sample">
           <span class="fx-glabel" id="fx-g-sample">Sample</span>
-          <label class="fx-switch" title="Decision 116(2)"><input type="checkbox" id="fx-cl">
+          <label class="fx-switch"><input type="checkbox" id="fx-cl">
             Exclude CL 20–21 Apr 2020 (May contract expiry, negative settlement)</label>
           <details class="fx-excl" id="fx-excl">
             <summary>Exclusions (<span id="fx-excl-count">0</span>)</summary>
@@ -84,13 +114,6 @@
               exclusions”. <button type="button" class="pin-btn" id="fx-copy-ex">Copy link with exclusions</button></p>
           </details>
         </div>
-        <div class="fx-cgroup" data-group="book" role="group" aria-labelledby="fx-g-book">
-          <span class="fx-glabel" id="fx-g-book">Book</span>
-          <span class="fx-acct-wrap" title="Decision 135(4)"><label>Account value for % figures (USD) <input type="number" id="fx-acct" min="0" step="1000"></label>
-            <button type="button" class="pin-btn" id="fx-acct-reset">Reset</button>
-            <span class="caption" id="fx-acct-scope">applies to Stress and the Book exposure bars; Book, Risk and VaR use the hypothetical book's account value</span>
-            <span class="caption" id="fx-acct-note"></span></span>
-        </div>
         <div class="fx-cgroup" data-group="link" role="group" aria-labelledby="fx-g-link">
           <span class="fx-glabel" id="fx-g-link">Link</span>
           <button type="button" class="pin-btn" id="fx-copy">Copy link</button>
@@ -98,6 +121,7 @@
           <button type="button" class="pin-btn" id="fx-reset-all" title="Every setting on this page back to its default">Reset all</button>
         </div>
       </section>
+    </details>
 
     <!-- 127 A1: every section is a drawer, closed on load, never remembered between visits; the summary carries a
          one-line status; the address's #anchor opens the drawer it names. -->
@@ -107,8 +131,17 @@
         <div class="fx-body">
           <p class="caption fx-lead">The hypothetical book's rows, with their notionals, weights and leverage.</p>
           <p class="caption fx-prose" id="fx-state-line"></p>
+          <p class="caption" id="fx-book-msg"></p>
           <div id="fx-book"></div>
           <div id="fx-book-kv"></div>
+          <!-- 198(3): the equity book's measures -->
+          <div class="fx-measure-ctl" id="fx-measure-ctl">
+            <label class="fx-switch"><input type="checkbox" id="fx-frac"> Fractional shares</label>
+            <label>Beta <select id="fx-blume" aria-label="Beta basis"><option value="0">raw</option>
+              <option value="1">Blume-adjusted (0.67 β + 0.33)</option></select></label>
+            <label>Participation rate (%) <input type="number" id="fx-part" min="1" max="100" step="1" aria-label="Participation rate (%)"></label>
+          </div>
+          <div id="fx-measures"></div>
           <details class="fx-method"><summary>Method and notes</summary><div class="fx-notes" id="fx-book-notes"></div></details>
         </div>
       </details>
@@ -120,6 +153,7 @@
         <div class="fx-body">
           <p class="caption fx-lead">How much the book is expected to move in a year, and which positions add most to that
             volatility.</p>
+          <p class="caption fx-async" id="fx-async" hidden></p>
           <div id="fx-risk-line"></div>
           <div id="fx-rc"></div>
           <p class="caption fx-window" id="fx-risk-window"></p>
@@ -279,6 +313,23 @@
       </details>
     </section>
 
+    <section id="episodes" class="fx-section">
+      <details class="fx-drawer" data-section="episodes">
+        <summary><h2 class="cv-h">Historical episodes</h2><span class="fx-status" id="fx-st-episodes">open to compute</span></summary>
+        <div class="fx-body">
+          <p class="caption fx-model-line" data-model-line><span data-model-text></span> (set in the bar above)</p>
+          <p class="fx-banner" id="fx-ep-label">Scenario, not a forecast; today's book held through a past episode.</p>
+          <p class="caption"><label>Custom episode from <input type="date" id="fx-ep-from"></label>
+            <label>to <input type="date" id="fx-ep-to"></label>
+            <button type="button" class="pin-btn" id="fx-ep-run">Add</button> <span class="caption" id="fx-ep-msg" role="status"></span></p>
+          <div id="fx-episodes"></div>
+          <details class="fx-method"><summary>Method and notes</summary>
+            <div class="fx-tex" data-tex="\text{Factor replay: } \mathrm{P\&amp;L}_t = \sum_k b_k\,f_{k,t} \qquad \text{Direct replay: } \mathrm{P\&amp;L}_t = \sum_i n_i\,r_{i,t}"></div>
+            <div class="fx-notes" id="fx-ep-notes"></div></details>
+        </div>
+      </details>
+    </section>
+
     <section id="geometry" class="fx-section">
       <details class="fx-drawer" data-section="geometry">
         <summary><h2 class="cv-h">Geometry</h2><span class="fx-status" id="fx-st-geometry">loading…</span></summary>
@@ -395,6 +446,22 @@
                   <div id="fx-trend-howto-vol"></div></details>
                 <div class="fx-scroll" id="fx-trend-vol-table"></div></details>
               <h3 class="fx-h3">12-futures TSMOM factor (sectors weighted equally)</h3>
+              <details class="fx-method" id="fx-trend-construction"><summary id="fx-tc-summary">Construction: published</summary>
+                <p class="caption fx-prose">Rebuild the factor with other settings, over any dates the stored futures cover
+                  (nothing is saved). The published construction is Moskowitz, Ooi and Pedersen's on the 12 futures.</p>
+                <p class="fx-ctl-row"><label>Signal lookback (rows, 21 to 504) <input type="number" id="fx-tc-k" min="21" max="504" step="1"></label>
+                  <label>Volatility target per instrument (%, 5 to 100) <input type="number" id="fx-tc-vol" min="5" max="100" step="1"></label></p>
+                <p class="fx-ctl-row"><label>Volatility estimate's centre of mass (days, 10 to 250) <input type="number" id="fx-tc-com" min="10" max="250" step="1"></label>
+                  <label>Volatility warm-up (valid returns, 21 to 252) <input type="number" id="fx-tc-warmup" min="21" max="252" step="1"></label>
+                  <label>Weighting <select id="fx-tc-weighting"></select></label></p>
+                <p class="fx-ctl-row no-gloss" id="fx-tc-families" aria-label="Families in the factor"></p>
+                <p><button type="button" class="pin-btn" id="fx-tc-apply">Rebuild</button>
+                  <button type="button" class="pin-btn" id="fx-tc-reset">Reset to the published construction</button></p>
+                <p class="error" id="fx-tc-error" role="alert"></p>
+                <p class="caption fx-prose" id="fx-tc-changed"></p>
+                <p class="caption fx-prose" id="fx-tc-empty"></p>
+                <p class="caption fx-prose" id="fx-tc-aqr"></p>
+                <p class="caption fx-prose" id="fx-tc-paper"></p></details>
               <p class="caption fx-lead" id="fx-trend-chart-lead"></p>
               <p class="caption" id="fx-trend-start"></p>
               <p class="caption"><span class="fx-group" role="group" aria-label="Sectors on the chart" id="fx-trend-sectors">Sectors:
@@ -421,7 +488,7 @@
           <p class="caption fx-lead">Each stored series: its dates, how its rolls were adjusted, and how old its latest export is.</p>
           <div id="fx-data"></div>
           <details class="how disc fx-method" data-disc="fx-source"><summary>Source</summary>
-            <p class="provenance fx-prose">Futures history: Anvith's TradingView exports (back-adjust on and off,
+            <p class="provenance fx-prose">Futures history: the user's TradingView exports (back-adjust on and off,
               settlement as close; personal use; git-ignored), imported by <code>python -m macrolab.cli import-futures</code>.
               Positions: the hypothetical book entered on this page. Close times (decision 114(1)(d)), New York: Treasury's par
               curve about 15:30; Treasury futures settle 15:00; equity index futures 16:00; FX futures mid-afternoon; DXY
@@ -430,6 +497,9 @@
         </div>
       </details>
     </section>
+    <!-- 209(7): the out-of-scope line at the page's foot -->
+    <p class="caption fx-scope" id="fx-scope">Out of scope: options and other non-linear instruments, currencies other
+      than USD, and intraday data.</p>
   </main>
   <script defer src="/static/vendor/katex/katex.min.js"></script>
   <script type="module" src="/static/js/factors.js"></script>

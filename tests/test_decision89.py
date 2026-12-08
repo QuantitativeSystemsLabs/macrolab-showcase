@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from macrolab import macro_intl as mi
 from macrolab.app import app
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 # Decision 124(2): how this file stays revision-proof against publishers' revisions.
 REVISION_WINDOW = 'periods and staleness flags only, no stored value (as-known periods come from vintages and editions, which are never revised)'
 
@@ -37,6 +38,7 @@ def test_the_panels_use_the_shared_rule():
 
 @pytest.mark.parametrize("country, stale", [("us", False), ("uk", False), ("de", False), ("ea", False), ("jp", True)])
 def test_cpi_overlay_flags_on_the_page_date(country, stale):
+    nd.require(f"data/macro/{country}/")                       # decision 214(1)
     j = client.get(f"/api/curves/macro/{country}?date=2026-11-20").json()
     cpi = next(r for r in j["rows"] if r["key"] == "cpi")
     flags = cpi["overlay_stale"]

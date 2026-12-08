@@ -8,6 +8,7 @@ import shutil
 from macrolab import series as sr, tearsheet as ts
 from macrolab.importers import bh_macro as bh, ensure
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 STATIC = PROJECT_ROOT / "static"
 
@@ -22,6 +23,7 @@ def test_printed_ytd_reaches_the_tear_sheet(tmp_path, monkeypatch):
     assert ts.tearsheet("aqmix", series_dir=d)["printed_ytd"] is None                  # other series unchanged
 
 
+@nd.needs("sources/private/bh-macro-usd.csv", "sources/private/bh-macro-usd-ytd.csv")
 def test_a_changed_ytd_table_triggers_a_rebuild(tmp_path):
     class Imp:
         SLUG = "bh-macro-usd"

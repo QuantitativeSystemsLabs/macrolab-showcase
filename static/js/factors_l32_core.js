@@ -2,9 +2,28 @@
 // /factors: their state, its address encoding (only non-defaults) and the API queries. No DOM, no network: tested in
 // Node (tests/js/factors_l32_core.test.mjs).
 
-export const FACTOR_KEYS = ["equity", "real_yield", "breakeven", "slope", "dollar", "oil", "gold"];
-export const PRESETS = Object.freeze({ equity: -10, real_yield: 50, breakeven: -25, slope: 25, dollar: 3, oil: -20,
+export const MACRO_KEYS = Object.freeze(["equity", "real_yield", "breakeven", "slope", "dollar", "oil", "gold"]);
+export const MACRO_PRESETS = Object.freeze({ equity: -10, real_yield: 50, breakeven: -25, slope: 25, dollar: 3, oil: -20,
   gold: -5 });                                                     // 119(7); every number is the user's to change
+// 198(1): the risk model's factors and presets (Macro by default); setRiskModel swaps them for the chosen model. They are
+// live bindings, so every importer sees the active model's lists.
+export let FACTOR_KEYS = [...MACRO_KEYS];
+export let PRESETS = { ...MACRO_PRESETS };
+export const MODEL_KEYS = ["macro", "ff3", "carhart", "ff5", "ff5mom", "etf", "sector"];
+// The model the page's factor list belongs to (the chosen one, or the book's default as the server resolved it): every
+// query but /api/factors/series names it, so an instrument's regression and the book's answers use the same model.
+export let ACTIVE_MODEL = "macro";
+/** 198(1): make `m` ({key, factors: [{key}], presets, page_default}) the page's model. */
+export function setRiskModel(m) {
+  ACTIVE_MODEL = (m && m.key) || "macro";
+  if (!m || !m.key || m.key === "macro") {
+    FACTOR_KEYS = [...MACRO_KEYS]; PRESETS = { ...MACRO_PRESETS }; PAGE_FS = Object.freeze(["equity"]);
+    return;
+  }
+  FACTOR_KEYS = (m.factors || []).map((f) => f.key);
+  PRESETS = { ...(m.presets || {}) };
+  PAGE_FS = Object.freeze([...(m.page_default && m.page_default.length ? m.page_default : FACTOR_KEYS)]);
+}
 export const MODE3 = Object.freeze({ m: 1.5, lam: 0.5, rho: 0.8 });
 export const HYP_LABEL = "hypothetical book, not your positions";
 export const HSIZES = ["micro", "full"];                         // 128 B1: the Micro | Full-size toggle
@@ -28,13 +47,13 @@ export function rowOptions(contracts, size, code) {
   const list = codesFor(contracts, size);
   return list.some((o) => o.code === code) || !code ? list : [{ code, label: code }, ...list];
 }
-const CODE = /^[A-Za-z0-9-]{1,40}$/;
+const CODE = /^[A-Za-z0-9.-]{1,40}$/;
 
 // 145(2): the page's default model is Equity alone (a deliberate change of 136(2)'s all-seven default): an address
 // without `fs` now means Equity only; `fs=` in an address keeps working. The page always sends `fs` to the API, whose
 // own default (no `fs`) stays all seven. FS_VERSION marks a saved state written under this default, so a factor set
 // saved under the old one (all seven, never chosen) is not carried over.
-export const PAGE_FS = Object.freeze(["equity"]);
+export let PAGE_FS = Object.freeze(["equity"]);
 export const FS_VERSION = 145;
 // 145(5): Factor betas (2D) on standardised betas (default) or raw betas in their own units.
 export const BETA_SCALES = ["std", "raw"];
@@ -48,7 +67,10 @@ export const EX_VERSION = 146;
 export function l32Defaults() {
   return { ex: DEFAULT_EX, hon: false, rows: [], hacct: null, mode: 1, factors: ["equity"], shocks: { ...PRESETS },
     m: MODE3.m, lam: MODE3.lam, rho: MODE3.rho, acct: null, hsize: "micro", fs: [...PAGE_FS], frows: "shared",
-    fsv: FS_VERSION, exv: EX_VERSION, gb: "std", wd: null };
+    fsv: FS_VERSION, exv: EX_VERSION, gb: "std", wd: null,
+    // 198: the risk model (null: the default for the book), a named book, fractional shares, the beta basis, the
+    // participation rate (%)
+    rm: null, book: null, frac: false, blume: false, part: 20 };
 }
 
 /** 138(6): the rows a factor subset runs on: "shared" (default) or "all" (all available for the chosen factors). */
@@ -80,7 +102,7 @@ function fsQuery(s, p) {
 
 /** A hypothetical row {code, kind: "c" | "usd", side, size} if valid, else null (119(9): any size, no cap). */
 export function validRow(r) {
-  if (!r || !CODE.test(r.code || "") || !["c", "usd"].includes(r.kind) || !["long", "short"].includes(r.side)) return null;
+  if (!r || !CODE.test(r.code || "") || !["c", "usd", "sh"].includes(r.kind) || !["long", "short"].includes(r.side)) return null;
   const n = Number(r.size);
   if (!Number.isFinite(n) || n <= 0) return null;
   if (r.kind === "c" && !Number.isInteger(n)) return null;
@@ -111,6 +133,11 @@ export function sanitizeL32(s) {
   if (BETA_SCALES.includes(s.gb)) d.gb = s.gb;
   if (FROWS.includes(s.frows)) d.frows = s.frows;
   if (typeof s.wd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.wd)) d.wd = s.wd;   // 151(1)(c): the worked day (null: the last)
+  if (MODEL_KEYS.includes(s.rm)) d.rm = s.rm;
+  if (typeof s.book === "string" && /^[a-z0-9-]{1,40}$/.test(s.book)) d.book = s.book;
+  d.frac = s.frac === true; d.blume = s.blume === true;
+  const part = Number(s.part);
+  if (s.part != null && Number.isFinite(part) && part > 0 && part <= 100) d.part = part;
   d.factors = d.factors.filter((k) => d.fs.includes(k));            // 136: only factors in the model are shocked
   if (s.shocks && typeof s.shocks === "object") {
     for (const k of FACTOR_KEYS) if (Number.isFinite(Number(s.shocks[k])) && s.shocks[k] !== null && s.shocks[k] !== "") d.shocks[k] = Number(s.shocks[k]);
@@ -126,18 +153,56 @@ export function rowParam(r) {
   return `${r.code}:${r.kind}:${r.side}:${r.size}`;
 }
 
-/** The hypothetical part of an API query (only when the switch is on and rows exist). */
-function hypQuery(s, p) {
+/** The hypothetical part of an API query (only when the switch is on and rows exist); 198: the risk model and the
+ *  fractional-shares setting. */
+function hypQuery(s, p, series = false) {
   if (s.hon && s.rows.length) {
     p.set("hyp", s.rows.map(rowParam).join(","));
     if (s.hacct) p.set("hacct", String(s.hacct));
+    if (s.frac) p.set("frac", "1");
   }
+  if (series) { if (s.rm) p.set("model", s.rm); } else modelPart(s, p);
+}
+
+/** 198(1): the model the page shows (the reader's choice, else the book's default as resolved); Macro is not named,
+ *  so a Macro query is exactly today's. */
+export function modelPart(s, p) {
+  const m = s.rm || ACTIVE_MODEL;
+  if (m && m !== "macro") p.set("model", m);
+  else if (s.rm === "macro") p.set("model", "macro");
+}
+
+/** 198(3): the Book section's query: the book, its measures' settings. */
+export function bookQuery(base, s) {
+  const p = new URLSearchParams(base);
+  hypQuery(s, p);
+  if (s.blume) p.set("blume", "1");
+  if (s.part !== 20) p.set("part", String(s.part));
+  return p.toString();
+}
+
+/** 198(1): /api/factors/series' query: the book's rows (for the default model) and the chosen model. */
+export function seriesQuery(s) {
+  const p = new URLSearchParams();
+  hypQuery(s, p, true);
+  return p.toString();
+}
+
+/** 198(5): the historical episodes' query. */
+export function episodesQuery(base, s, custom = null) {
+  const p = new URLSearchParams(base);
+  p.delete("freq");
+  hypQuery(s, p);
+  fsQuery(s, p);
+  if (custom && custom.from && custom.to) { p.set("efrom", custom.from); p.set("eto", custom.to); }
+  return p.toString();
 }
 
 export function exposureQuery(base, s, av = null) {
   const p = new URLSearchParams(base);
   p.set("series", s.ex);
   fsQuery(s, p);
+  modelPart(s, p);
   if (av) p.set("av", av);                                         // 136 B6: the added-variable regressor
   return p.toString();
 }
@@ -188,7 +253,12 @@ export function encodeL32(s, p = new URLSearchParams()) {
   const d = l32Defaults();
   if (s.ex !== d.ex) p.set("ex", s.ex);
   if (s.hon) p.set("hon", "1");
-  if (s.rows.length) p.set("hyp", s.rows.map(rowParam).join(","));
+  if (s.book) p.set("book", s.book);                               // 198(2)(4): a named book opens by identifier
+  else if (s.rows.length) p.set("hyp", s.rows.map(rowParam).join(","));
+  if (s.rm) p.set("rm", s.rm);
+  if (s.frac) p.set("frac", "1");
+  if (s.blume) p.set("bb", "1");
+  if (s.part !== 20) p.set("part", String(s.part));
   if (s.hacct) p.set("hacct", String(s.hacct));
   if (s.mode !== d.mode) p.set("sm", String(s.mode));
   if (s.factors.join(",") !== d.factors.join(",")) p.set("sf", s.factors.length ? s.factors.join(",") : "none");
@@ -206,7 +276,8 @@ export function encodeL32(s, p = new URLSearchParams()) {
   return p;
 }
 
-export const L32_KEYS = ["ex", "hon", "hyp", "hacct", "sm", "sf", "sk", "m", "lam", "rho", "acct", "hsz", "fs", "rows", "gb", "wd"];
+export const L32_KEYS = ["ex", "hon", "hyp", "hacct", "sm", "sf", "sk", "m", "lam", "rho", "acct", "hsz", "fs", "rows", "gb", "wd",
+  "rm", "book", "frac", "bb", "part"];
 
 /** Decode the address part; null when it holds none of these keys. */
 export function decodeL32(search) {
@@ -226,7 +297,8 @@ export function decodeL32(search) {
     m: p.has("m") ? Number(p.get("m")) : MODE3.m, lam: p.has("lam") ? Number(p.get("lam")) : MODE3.lam,
     rho: p.has("rho") ? Number(p.get("rho")) : MODE3.rho, acct: p.get("acct"),
     fs: p.has("fs") ? p.get("fs").split(",") : [...PAGE_FS], frows: p.get("rows") === "all" ? "all" : "shared",
-    fromLink: true, gb: p.get("gb") === "raw" ? "raw" : "std", wd: p.get("wd") });
+    fromLink: true, gb: p.get("gb") === "raw" ? "raw" : "std", wd: p.get("wd"), rm: p.get("rm"), book: p.get("book"),
+    frac: p.get("frac") === "1", blume: p.get("bb") === "1", part: p.has("part") ? Number(p.get("part")) : 20 });
 }
 
 /** A beta's unit text from the factor's unit. */

@@ -35,8 +35,10 @@
       <div id="eq-drop" class="eq-drop" aria-label="Drop a TradingView CSV here">Drop a TradingView daily export here</div>
       <div id="eq-pending" aria-live="polite"></div>
       <p class="error" id="eq-error" hidden></p>
+      <!-- 210(1): open any stock with the shared picker (type to search) -->
+      <div class="eq-open"><span class="control-label">Open a stock</span><div id="eq-open-picker"></div></div>
       <div class="eq-filters">
-        <label class="control"><span class="control-label">Search</span>
+        <label class="control"><span class="control-label">Filter the table</span>
           <input type="search" id="eq-search" placeholder="ticker or name" aria-label="Search by ticker or name"></label>
         <label class="control"><span class="control-label">Tag</span><select id="eq-tag" aria-label="Filter by tag"></select></label>
         <span class="caption" id="eq-count"></span>

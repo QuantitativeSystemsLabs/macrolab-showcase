@@ -1,4 +1,4 @@
-"""Decision 107 (Anvith, 2026-11-25: "Yeah, let's go ahead and implement this."): display and layout fixes on /curves
+"""Decision 107 (2026-11-25): display and layout fixes on /curves
 and /calendar."""
 
 import datetime as dt

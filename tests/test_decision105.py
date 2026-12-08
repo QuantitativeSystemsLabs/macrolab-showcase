@@ -1,4 +1,4 @@
-"""Decision 105 (Anvith, 2026-11-25, "agreed to all"): the recomputed average yield where the published one is coarse
+"""Decision 105 (2026-11-25): the recomputed average yield where the published one is coarse
 (105(1)) and the ECB curve date labels (105(2))."""
 
 from pathlib import Path

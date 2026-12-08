@@ -13,7 +13,7 @@ notional OAT of exactly n years, linear interpolation between the two OATs brack
 ask) taken at 11:00 Paris; settlement J+2; published about 11:30 Paris. Not an end-of-day curve.
 
 Terms: free, for information only, no redistribution, no derived data "ayant comme sous-jacent" the indices without
-written permission; Anvith's reading (2026-11-24): personal, local use is fine. Storage `data/curves/fr.csv` and
+written permission; the owner's reading (2026-11-24): personal, local use is fine. Storage `data/curves/fr.csv` and
 `fr.meta.json`, git-ignored, refreshed by the local source `fr_tec` (never by the GitHub workflow).
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ TENORS = (1, 2, 3, 5, 7, 10, 15, 20, 25, 30)
 CONVENTION = ("constant-maturity yields (CNO-TEC), annual actuarial, linear interpolation between bracketing OATs; "
               "11:00 Paris MTS mid-quote fixing; published about 11:30 Paris")
 TERMS = ("Banque de France terms: free, for information only, no redistribution and no derived data based on the "
-         "indices without written permission; used for personal, local display only (Anvith, 2026-11-24); stored "
+         "indices without written permission; used for personal, local display only (decided 2026-11-24); stored "
          "git-ignored, never committed or published")
 FIXING_NOTE = "11:00 Paris fixing"
 SOURCE = ("Banque de France, Webstat, constant-maturity yields (Taux de l'Echéance Constante, CNO-TEC) TEC1 to TEC30, "

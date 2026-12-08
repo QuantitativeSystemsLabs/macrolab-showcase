@@ -33,7 +33,9 @@ test("152(5): the window and frequency sit in the bar; the collapsed row names t
     assert.equal(html.split(`id="${id}"`).length, 2, id);
   }
   assert.ok(bar.includes('name="fx-freq"'));
-  assert.ok(bar.indexOf('id="fx-ex-series"') < bar.indexOf('id="fx-window"') && bar.indexOf('name="fx-freq"') < bar.indexOf('id="fx-fs-boxes"'));
+  // 209(4): three groups, Book, Risk model (the factor set), Instrument and window (instrument, window, frequency)
+  assert.ok(bar.indexOf('id="fx-fs-boxes"') < bar.indexOf('id="fx-ex-series"') && bar.indexOf('id="fx-ex-series"') < bar.indexOf('id="fx-window"')
+    && bar.indexOf('id="fx-window"') < bar.indexOf('name="fx-freq"'));
   assert.equal(modelSummary("NQ", ["equity"], { window: 252, freq: "daily", from: "", to: "" }), "Model: NQ · 1 of 7 · 252d daily");
   assert.equal(modelSummary("NQ", ["equity"], { window: 252, freq: "weekly", from: "2025-12-01", to: "2026-11-27" }),
     "Model: NQ · 1 of 7 · 2025-12-01 to 2026-11-27 weekly");

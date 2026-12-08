@@ -30,7 +30,7 @@ tests/test_decision92.py::test_regression_on_a_window
 tests/test_modules.py::test_daily_groups_are_months_and_monthly_groups_are_years
 tests/test_modules.py::test_distribution_block_matches_stats
 tests/test_modules.py::test_every_grouping_sums_to_annual_variance
-tests/test_modules.py::test_militia_distribution_values
+tests/test_modules.py::test_manager_distribution_values
 tests/test_modules.py::test_partial_months_excluded_from_modules
 tests/test_modules.py::test_variance_squares_sum_to_annual_variance
 tests/test_regression.py::test_alpha_annualized_by_periods_per_year
@@ -69,7 +69,7 @@ tests/test_tearsheet.py::test_growth_path_ends_at_cumulative
 tests/test_tearsheet.py::test_latest_window_is_252_rows_ending_on_last_date
 tests/test_tearsheet.py::test_matrix_year_totals_compound
 tests/test_tearsheet.py::test_metrics_carry_counts_flags_and_basis
-tests/test_tearsheet.py::test_militia_monthly_metrics_match_stats
+tests/test_tearsheet.py::test_manager_monthly_metrics_match_stats
 tests/test_tearsheet.py::test_monthly_risk_free_uses_first_quote_of_month_not_compounded_daily
 tests/test_tearsheet.py::test_partial_month_excluded_from_metrics
 tests/test_tearsheet.py::test_series_block_holds_the_metric_inputs

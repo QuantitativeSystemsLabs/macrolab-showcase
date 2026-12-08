@@ -51,7 +51,7 @@ LICENCE = ("stored locally under the publisher's terms; not committed or shared,
 COLUMNS = ("date", "value_pct", "first_seen", "last_seen")
 MISSING = {"", "."}
 REVISIONS_NAME = "credit_revisions.jsonl"
-NO_STORE = "no credit store: copy it from the Beelink, or run fetch-credit --init"   # decision 180(3)
+NO_STORE = "no credit store: copy it from the primary machine, or run fetch-credit --init"   # decision 180(3)
 
 
 class CreditError(RuntimeError):

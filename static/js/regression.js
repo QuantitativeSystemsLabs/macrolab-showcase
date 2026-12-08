@@ -8,9 +8,10 @@ import { escapeHtml } from "./format.js";
 import { formulaBlock } from "./math.js";
 import { fittedTex, fittedWhere, MEAN_TEX, meanWhere, tableRows } from "./decomposition.js";
 import { stabilityHtml, STABILITY_METHOD } from "./stability.js";
-import { modelButtons, trendUnavailable, aqrUnavailable, aqrNote, etfUnavailable, trendCorrHtml, TREND_ID, AQR_ID } from "./trend_lab1.js";
+import { modelButtons, trendUnavailable, aqrUnavailable, aqrNote, etfNote, trendCorrHtml, TREND_ID, AQR_ID } from "./trend_lab1.js";
 import { rollOptions, rollTitle } from "./fund_roll.js";
 import { togglesHtml } from "./factor_toggles.js";
+import { decorateFactorSet, decorateTickers } from "./hovercard.js";
 
 const MINUS = "−";
 
@@ -29,7 +30,7 @@ function ci(pair, scale, d) {
 }
 
 function ciCell(pair, scale, d, crosses) {
-  return `<td class="${crosses ? "cz" : ""}" title="${crosses ? "95% interval crosses zero" : "95% interval excludes zero"}">${ci(pair, scale, d)}${crosses ? '<span class="cz-mark">0</span>' : ""}</td>`;
+  return `<td class="${crosses ? "cz" : ""}" data-card-head="95% confidence interval" data-card-body="${crosses ? "The 95% interval crosses zero." : "The 95% interval excludes zero."}">${ci(pair, scale, d)}${crosses ? '<span class="cz-mark">0</span>' : ""}</td>`;
 }
 
 /** A text as a sentence: one full stop at its end (187: the ETF note already ends with one). */
@@ -49,7 +50,7 @@ function digitsFor(units) {
 export function renderControls(root, catalog, ui, view, models = null, industry = null) {
   root.querySelector("#rg-model").innerHTML = modelButtons(catalog, ui, view);  // 156(2), 158(2): the Trend presets
   // 192(8): AQR's monthly-only sentence under the AQR model only (its not-imported sentence stays shown everywhere)
-  const off = [trendUnavailable(catalog), aqrNote(catalog, ui, view), etfUnavailable(catalog, view)].filter(Boolean);   // 156(6), 158(2), 186(3)
+  const off = [trendUnavailable(catalog), aqrNote(catalog, ui, view), etfNote(catalog, ui, view)].filter(Boolean);   // 156(6), 158(2), 186(3), 193(0)
   const note = root.querySelector("#rg-trend-note");
   if (note) { note.hidden = !off.length; note.innerHTML = off.map((t) => `<span>${escapeHtml(t)}</span>`).join("<br>"); }
   const dimsonWrap = root.querySelector("#rg-dimson-wrap");
@@ -61,13 +62,14 @@ export function renderControls(root, catalog, ui, view, models = null, industry 
     etfBox.hidden = ui.model !== "etf" || !e;
     // 192(1): the preset's factors are toggles now (#rg-toggles); this box keeps only the optional semiconductors tick
     if (e) etfBox.innerHTML = e.factors.filter((f) => f.optional).map((f) =>
-      `<label class="check" title="${escapeHtml(f.description)}"><input type="checkbox" data-etf="${f.id}" ${ui.etfSemis ? "checked" : ""}> Add ${escapeHtml(f.name)}</label>`).join("");
+      `<label class="check" data-card-factor="${escapeHtml(f.id)}"><input type="checkbox" data-etf="${f.id}" ${ui.etfSemis ? "checked" : ""}> Add ${escapeHtml(f.name)}</label>`).join("");
   }
   const tg = root.querySelector("#rg-toggles");                       // 192(1): the chosen model's factors as toggles
   if (tg) {
     const html = models ? togglesHtml(models, ui, industry) : "";
     tg.hidden = !html;
     tg.innerHTML = html;
+    decorateTickers(tg);                                            // 193(3): ticker cards inside the factor cards
   }
   const box = root.querySelector("#rg-factors");
   box.hidden = ui.model !== "macro";
@@ -75,7 +77,9 @@ export function renderControls(root, catalog, ui, view, models = null, industry 
     const aqrOff = f.id === AQR_ID ? aqrUnavailable(catalog, view) : "";
     const dis = (f.id === TREND_ID && f.available === false) || Boolean(aqrOff);
     const title = dis ? (aqrOff || f.unavailable) : `${f.description} (${f.first_date} to ${f.last_date})`;
-    return `<label class="check${dis ? " disabled" : ""}" title="${escapeHtml(title)}">
+    const card = dis ? `data-card-head="${escapeHtml(f.name)}" data-card-body="${escapeHtml(title)}"`
+      : `data-card-factor="${escapeHtml(f.id)}"`;
+    return `<label class="check${dis ? " disabled" : ""}" ${card}>
       <input type="checkbox" data-factor="${f.id}" ${ui.factors.includes(f.id) && !dis ? "checked" : ""}${dis ? " disabled" : ""}> ${escapeHtml(f.name)}
       <span class="rg-unit">${escapeHtml(f.units)}</span></label>`;
   }).join("");
@@ -102,7 +106,7 @@ function summaryHtml(res) {
 
 function tableHtml(res) {
   const head = `<thead><tr>
-      <th>Term</th><th>Units</th><th>Estimate</th><th title="Fund return per one-standard-deviation factor move">Std. β</th>
+      <th>Term</th><th>Units</th><th>Estimate</th><th data-card-head="Std. β" data-card-body="Fund return per one-standard-deviation factor move">Std. β</th>
       <th>SE (OLS)</th><th>SE (NW)</th><th>t (OLS)</th><th>t (NW)</th><th>95% CI (OLS)</th><th>95% CI (NW)</th><th>VIF</th>
     </tr></thead>`;
   const a = res.alpha_annual;
@@ -114,11 +118,11 @@ function tableHtml(res) {
     const s = c.display_scale;
     const d = digitsFor(c.units);
     return `<tr class="${c.lag ? "lag" : ""}">
-      <td><span class="sym">β̂</span> ${escapeHtml(c.name)}</td><td>${escapeHtml(c.units)}</td><td>${num(c.estimate * s, d)}</td>
-      <td title="β̂ × the factor's standard deviation: the fund's return for a one-standard-deviation factor move">${pctText(c.std_beta, 3)}</td>
+      <td><span class="sym">β̂</span> <span data-card-factor="${escapeHtml(c.factor || "")}" tabindex="0">${escapeHtml(c.name)}</span></td><td>${escapeHtml(c.units)}</td><td>${num(c.estimate * s, d)}</td>
+      <td data-card-head="Std. β" data-card-body="β̂ × the factor's standard deviation: the fund's return for a one-standard-deviation factor move">${pctText(c.std_beta, 3)}</td>
       <td>${num(c.se_ols * s, d)}</td><td>${num(c.se_nw * s, d)}</td><td>${num(c.t_ols, 2)}</td><td>${num(c.t_nw, 2)}</td>
       ${ciCell(c.ci_ols, s, d, c.crosses_zero_ols)}${ciCell(c.ci_nw, s, d, c.crosses_zero_nw)}
-      <td class="${c.vif_flag ? "vif-flag" : ""}" title="${c.vif_flag ? "Above 5: this factor overlaps strongly with the others" : ""}">${num(c.vif, 2)}</td></tr>`;
+      <td class="${c.vif_flag ? "vif-flag" : ""}"${c.vif_flag ? ' data-card-head="VIF above 5" data-card-body="This factor overlaps strongly with the others."' : ""}>${num(c.vif, 2)}</td></tr>`;
   }).join("");
   return head + `<tbody>${alphaRow}${rows}</tbody>`;
 }
@@ -167,7 +171,7 @@ function fitHtml(res) {
       <div><dt>SSR = Σ(ŷ − ȳ)² (regression, explained)</dt><dd>${num(res.ssr * 1e4, 4)} %²</dd></div>
       <div><dt>SSE = Σe² (error, residual)</dt><dd>${num(res.sse * 1e4, 4)} %²</dd></div>
     </dl>
-    <div class="rg-bar" title="SST = SSR + SSE">
+    <div class="rg-bar" data-card-head="Sums of squares" data-card-body="SST = SSR + SSE">
       <span class="rg-ssr" style="width:${ssrPct.toFixed(3)}%">SSR ${ssrPct.toFixed(1)}%</span>
       <span class="rg-sse" style="width:${(100 - ssrPct).toFixed(3)}%">SSE ${(100 - ssrPct).toFixed(1)}%</span>
     </div>
@@ -212,6 +216,7 @@ export function renderResults(root, res) {
   const fset = root.querySelector("#rg-factor-set");                   // 186(3.6): the factor set, named
   if (fset) fset.textContent = res.factor_set || "";
   root.querySelector("#rg-table").innerHTML = tableHtml(res);
+  decorateTickers(root.querySelector("#rg-table"));                   // 193(3)
   root.querySelector("#rg-dimson-sums").innerHTML = dimsonHtml(res);
   const dec = root.querySelector("#rg-decomp");                       // 172(2)
   if (dec) dec.innerHTML = decompositionHtml(res);
@@ -223,6 +228,7 @@ export function renderResults(root, res) {
   timing.hidden = !res.timing;
   timing.innerHTML = res.timing ? timingHtml(res) : "";
   root.querySelector("#rg-diag").innerHTML = diagnosticsHtml(res.diagnostics);
+  root.querySelectorAll(".rg-factor-set").forEach((el) => decorateFactorSet(el, res.factors));   // 193(1): factor and ticker cards
 }
 
 function timingHtml(res) {
@@ -257,7 +263,7 @@ function diagnosticsHtml(d) {
   if (!d) return "";
   const bars = d.autocorrelations.map((v, i) => {
     const h = Math.min(1, Math.abs(v) / 0.3) * 28;
-    return `<span class="rg-acf" title="lag ${i + 1}: ${num(v, 3)}"><span class="rg-acf-bar ${v < 0 ? "neg" : ""}" style="height:${h.toFixed(1)}px"></span><span class="rg-acf-lag">${i + 1}</span></span>`;
+    return `<span class="rg-acf" data-card-head="Lag ${i + 1}" data-card-body="Residual autocorrelation ${num(v, 3)}"><span class="rg-acf-bar ${v < 0 ? "neg" : ""}" style="height:${h.toFixed(1)}px"></span><span class="rg-acf-lag">${i + 1}</span></span>`;
   }).join("");
   const lb = d.ljung_box, jb = d.jarque_bera;
   return `<h3 class="rg-h3">Residual diagnostics</h3>
@@ -347,7 +353,7 @@ export function renderAddedVariable(root, res, ui) {
       <div><dt>SSE = Σ(e<sub>y</sub> − β̂e<sub>x</sub>)² (= the full model's SSE)</dt><dd>${pct(av.sse)}</dd></div>
       <div><dt>Partial R² = SSR partial / SST partial</dt><dd>${num(av.partial_r2, 4)}</dd></div>
     </dl>
-    <div class="rg-bar" title="SST partial = SSR partial + SSE">
+    <div class="rg-bar" data-card-head="Partial sums of squares" data-card-body="SST partial = SSR partial + SSE">
       <span class="rg-ssr" style="width:${share.toFixed(3)}%">SSR partial ${share.toFixed(1)}%</span>
       <span class="rg-sse" style="width:${(100 - share).toFixed(3)}%">SSE ${(100 - share).toFixed(1)}%</span>
     </div>

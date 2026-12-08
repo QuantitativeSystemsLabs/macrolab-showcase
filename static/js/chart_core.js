@@ -188,7 +188,7 @@ export function historyGapNote(gaps, tenorText) {
 
 /** First date (ISO) of a zoom window ending at lastIso; null for "All". */
 export function zoomStart(lastIso, key) {
-  if (key === "All") return null;
+  if (key === "All" || !lastIso) return null;   // decision 212: a chart with no stored dates shows everything (nothing)
   const d = toDate(lastIso);
   if (key === "YTD") return `${lastIso.slice(0, 4)}-01-01`;
   const years = { "1Y": 1, "5Y": 5, "10Y": 10, "20Y": 20 }[key];

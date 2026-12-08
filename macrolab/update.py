@@ -278,7 +278,7 @@ SOURCES: dict[str, Source] = {s.key: s for s in [
     Source("lab1_yahoo", "Manager Attribution prices (Yahoo: AQMIX, DBMF, KMLM, SPY, QQQ, MTUM, UUP, GLD, USO; the ETF proxy legs "
            "IWM, IWD, IWF, QUAL, USMV, SMH, decision 186(3))", "lab1", "lab1_yahoo",
            rule=_lab1_rule("yahoo"), basis="assumed", publish=lambda d: _at(d, 16, 15, NY), calendar="equity"),
-    # Decision 186(5): the TradingView exports Anvith keeps in a Google Drive folder; every local run, no request
+    # Decision 186(5): the TradingView exports kept in the inbox folder (local_settings); every local run, no request
     Source("tradingview", "Stocks (TradingView exports, the Drive inbox)", "lab1", "tradingview", scheduled=True,
            rule="every local run: each CSV in the Drive folder TradingView_Exports whose SHA-256 differs from its copy "
                 "in sources/private/raw/tradingview/ is copied there and imported as a stock series (decision 186(5)); "
@@ -2177,7 +2177,7 @@ def _lab1_finish(ctx: Ctx, now: dt.datetime, key: str, items: list[tuple[Path, b
     except l1.Lab1Error as exc:
         raise UpdateError(str(exc)) from None
     ctx.outcome.rows_material, ctx.outcome.material_first = material, first
-    for p in [mp] + [p for p, _ in items]:           # a fresh machine (the Surface after 143(9)) has no folders yet
+    for p in [mp] + [p for p, _ in items]:           # a fresh machine (after 143(9)) has no folders yet
         Path(p).parent.mkdir(parents=True, exist_ok=True)
     meta = read_meta(mp)
     fields = {"source": SOURCES[key].name, "series_last": series_last, "rule": SOURCES[key].rule}
@@ -2910,7 +2910,7 @@ def read_last(env: Env | None = None) -> dict | None:
 
 # Decision 109(5): a late cloud source turns red only at its first scheduled slot after the expected publication time plus
 # 4 h 30 min. GitHub has started scheduled runs up to 4 h 18 min late (80(1)), and the evening slot (18:41 New York) falls
-# outside the Beelink's hourly window (07:00-18:00), so no local fallback covers it before morning. The fallback itself
+# outside the primary machine's hourly window (07:00-18:00), so no local fallback covers it before morning. The fallback itself
 # keeps its 90 minutes (fallback.GRACE); this grace is for the dot only (it replaces 108(6)'s 90 minutes there).
 CLOUD_RED_GRACE = dt.timedelta(hours=4, minutes=30)
 

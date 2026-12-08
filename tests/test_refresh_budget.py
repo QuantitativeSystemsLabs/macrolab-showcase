@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from macrolab import update as up
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 NOW = dt.datetime(2026, 12, 5, 18, 0, tzinfo=dt.timezone.utc)
 ONS = "https://www.ons.gov.uk/generator?format=csv&uri=/x"
@@ -125,6 +126,7 @@ def test_the_throttle_does_not_count(tmp_path):
     assert 2.0 in sleeps and ctx.retry_spent == 5.0
 
 
+@nd.needs("data/curves/ecb_irs.csv")
 def test_the_run_line_names_the_waits_and_the_spent_budget(tmp_path, monkeypatch):
     calls = {"n": 0}
 

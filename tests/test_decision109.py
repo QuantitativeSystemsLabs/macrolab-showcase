@@ -1,4 +1,4 @@
-"""Decision 109 (Anvith, 2026-11-25: "Confirmed all. Let's go."): the calendar title table, PCE and GDP links,
+"""Decision 109 (2026-11-25): the calendar title table, PCE and GDP links,
 "unlisted", the cloud red-dot grace and the header dot. The Forex Factory actuals of 109(1)-(2) are not built yet."""
 
 import datetime as dt
@@ -10,6 +10,7 @@ import pytest
 
 from macrolab import calendar as cal
 from macrolab import update as up
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 ROOT = Path(__file__).resolve().parents[1]
 STORED = (cal.CAL_DIR / "events.csv").exists()
@@ -113,6 +114,7 @@ def _env(tmp_path, now):
                   git_last_commit=lambda paths: None)
 
 
+@nd.needs(".github/workflows/refresh.yml")
 def test_b4_red_only_after_the_slot_plus_4h30(tmp_path):
     """The slot is 23:41 UTC on 25 Nov (18:41 New York); amber at slot + 4 h 29 min, red at slot + 4 h 31 min."""
     assert up.CLOUD_RED_GRACE == dt.timedelta(hours=4, minutes=30)

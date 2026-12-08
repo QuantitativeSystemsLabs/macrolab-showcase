@@ -7,7 +7,7 @@ import { multiTimeChart, fmtNum } from "./charts.js";
 import { createZoomNav } from "./zoomnav.js";
 import { controlsHtml, chartSize, yBounds, registerChart } from "./chart_controls.js";
 import { escapeHtml } from "./format.js";
-import { rowParam } from "./factors_l32_core.js";
+import { rowParam, modelPart } from "./factors_l32_core.js";
 
 const KEY = "fx-rolling";
 const COLORS = ["var(--cv-us)", "var(--cv-de)", "var(--cv-jp)", "var(--cv-uk)", "var(--cv-fr)", "var(--cv-ea)", "var(--cv-it)"];
@@ -27,6 +27,8 @@ export function rollingQuery(base, l32, opts) {
   } else p.set("series", l32.ex);
   p.set("freq", opts.freq);
   p.set("window", String(opts.freq === "weekly" ? 26 : opts.window));
+  modelPart(l32, p);                                               // 198(1): the risk model the page shows
+  if (l32.frac) p.set("frac", "1");
   return p.toString();
 }
 

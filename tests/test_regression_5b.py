@@ -90,7 +90,7 @@ def test_timing_model_on_real_data(model):
 
 @pytest.mark.parametrize("kwargs", [
     dict(slug="aqmix", view="daily", window="latest", model="macro"),
-    dict(slug="militia-fixture", view="monthly", model="macro"),
+    dict(slug="synthetic-manager", view="monthly", model="macro"),
 ])
 def test_added_variable_slope_and_residuals_match_the_full_model(kwargs):
     base = rg.run(**kwargs)
@@ -119,7 +119,7 @@ def test_added_variable_defaults_to_the_first_regressor():
 # ---------------------------------------------------------------------------
 
 def test_rolling_windows_count_and_dates():
-    res = rg.run("militia-fixture", view="monthly", model="one")
+    res = rg.run("synthetic-manager", view="monthly", model="one")
     ro = res["rolling"]
     used = res["scatter"]["dates"]
     assert ro["window"] == 24
@@ -184,9 +184,9 @@ def test_diagnostics_match_statsmodels():
 # ---------------------------------------------------------------------------
 
 def test_post_edits_rerun_every_5b_output_and_write_nothing(client):
-    path = sr.SERIES_DIR / "militia-fixture.json"
+    path = sr.FIXTURE_SERIES_DIR / "synthetic-manager.json"     # decision 199(3)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    url = "/api/returns/series/militia-fixture/regression?model=tm"
+    url = "/api/returns/series/synthetic-manager/regression?model=tm"
     base = client.get(url).json()
     edited = client.post(url, json={"edits": {"10": -0.04}}).json()
     assert edited["timing"]["gamma"] != pytest.approx(base["timing"]["gamma"])
@@ -253,7 +253,7 @@ def test_rolling_skips_a_singular_window():
 
 @pytest.mark.parametrize("kwargs", [
     dict(slug="aqmix", view="daily", window="latest", model="macro"),
-    dict(slug="militia-fixture", view="monthly", model="macro"),
+    dict(slug="synthetic-manager", view="monthly", model="macro"),
 ])
 def test_added_variable_partial_sums(kwargs):
     base = rg.run(**kwargs)

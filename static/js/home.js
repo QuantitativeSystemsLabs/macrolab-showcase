@@ -4,7 +4,7 @@
 import { escapeHtml } from "./format.js";
 import { groupLines } from "./nav_core.js";
 import { renderStrip, savedCurrencies } from "./curves_strip.js";
-import { renderExportLine } from "./export_line.js";
+import { renderDataStatus } from "./export_line.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,11 +35,11 @@ async function loadLastRun() {
   } catch { /* leave it empty */ }
 }
 
-// 142(2): the Factor Lab tile shows the weekly export reminder when it is due or overdue (nothing when current).
+// 209(2): the Portfolio Risk tile shows the futures data status (the same wording as the page).
 async function loadExportStatus() {
   try {
     const r = await fetch("/api/factors/export-status");
-    renderExportLine($("home-factor-export"), r.ok ? await r.json() : null);
+    renderDataStatus($("home-factor-export"), r.ok ? await r.json() : null);
   } catch { /* no line */ }
 }
 

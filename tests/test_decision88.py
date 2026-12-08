@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from macrolab import policy as pol
 from macrolab.app import app
 from macrolab.series import PROJECT_ROOT
+import needs as nd                                  # decision 214(1): skip without what a test reads
 
 client = TestClient(app)
 JS = PROJECT_ROOT / "static" / "js"
@@ -21,6 +22,7 @@ def row(country, pair, basis, pairs):
     return r.json()["rows"][0]
 
 
+@nd.needs("data/curves/uk.csv")
 def test_rule_text_uses_the_rows_own_values_on_its_basis():
     # The audit's case (UK 2s10s, comparison basis), moved to final dates (decision 124(2)(b): outside the Bank of
     # England's 65-business-day archive window): 2023-05-19 -> 2023-08-18, cells +104.9 / +66.8 / -38.0
@@ -38,6 +40,7 @@ def test_rule_text_uses_the_rows_own_values_on_its_basis():
     assert "the 10-year moved +59.0 bp and the 2-year +64.0 bp; the slope changed by −5.0 bp" in u["rule"]
 
 
+@nd.needs("data/curves/us.csv")
 @pytest.mark.parametrize("pairs, w, raw, d", [("2025-11-20:2026-08-20", 195, "15.61", "15.5"),
                                               ("2026-08-20:2026-11-20", 66, "9.08", "9.0"),
                                               ("2026-05-20:2026-11-20", 132, "12.85", "13.0")])
@@ -61,6 +64,7 @@ def test_run_start_on_daily_change_dated_and_range_series():
     assert pol._changed_on((lo, pd.Timestamp("2026-01-07")), (up, pd.Timestamp("2026-01-07"))) == "2026-01-06"
 
 
+@nd.needs("data/policy/fed.csv", "data/policy/boe.csv", "data/policy/ecb.csv", "data/policy/boj.csv")
 @pytest.mark.parametrize("country, changed", [("us", "2026-09-17"), ("uk", "2026-11-05"), ("de", "2026-09-16"),
                                               ("jp", "2026-09-24")])
 def test_changed_on_from_the_stored_files(country, changed):
@@ -73,6 +77,7 @@ def test_changed_on_from_the_stored_files(country, changed):
     assert level(b) != level(j)
 
 
+@nd.needs("data/policy/fed.csv")
 def test_changed_on_earlier_eras():
     # Fed single target (before the range) and the effective rate before 1982
     assert client.get("/api/curves/policy-on/us?date=2005-06-15").json()["changed_on"] == "2005-05-03"

@@ -422,10 +422,21 @@ def data_status(slug: str, now=None, series_dir: Path | None = None, factors_dir
     fp = series_dir / f"{slug}.json"
     if not fp.exists() and slug.startswith(sr.EQUITY_PREFIX):          # 191(1.3): the Equity Lab's store
         fp = Path(sr.EQUITIES_DIR) / f"{slug}.json"
+    if not fp.exists() and slug.startswith(sr.IMPORT_PREFIX):          # decision 197: an imported series
+        from . import imports
+        fp = imports.series_dir() / f"{slug}.json"
+    if not fp.exists() and slug.startswith(sr.PORTFOLIO_PREFIX):       # decision 203: a saved portfolio
+        from . import portfolio
+        fp = portfolio.saved_path(slug)
     if fp.exists():
         _s = json.loads(fp.read_text(encoding="utf-8"))
-        fund_last, vehicle = dt.date.fromisoformat(_s["returns"][-1]["date"]), _s.get("vehicle")
-        provenance = _s.get("provenance")
+        if "returns" in _s and isinstance(_s["returns"][0], dict):
+            fund_last = dt.date.fromisoformat(_s["returns"][-1]["date"])
+        else:                                                           # an import or portfolio record: dates beside returns
+            fund_last = dt.date.fromisoformat(_s["dates"][-1])
+        port = slug.startswith(sr.PORTFOLIO_PREFIX)
+        vehicle = _s.get("vehicle", "portfolio" if port else "imported" if "dates" in _s else None)
+        provenance = _s.get("provenance", "portfolio_lab" if port else "user_import" if "dates" in _s else None)
     names = {**{k: fx.FACTORS[k].source_id for k in YAHOO_FACTORS + H15_FACTORS}, "vixcls": "VIX"}
     lasts = {k: _own_last(k, factors_dir) for k in names}
     behind = []

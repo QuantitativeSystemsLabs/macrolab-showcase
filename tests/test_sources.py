@@ -1,5 +1,5 @@
 """L2-5c-1: parsers for the ONS series CSVs, the ONS previous-versions pages and Eurostat JSON-stat answers. Fixtures
-are trimmed copies of the samples downloaded with Anvith's approval on 2026-11-21 (and one hand-made JSON-stat file
+are trimmed copies of the samples downloaded with approval on 2026-11-21 (and one hand-made JSON-stat file
 for status flags, which no sample carried)."""
 
 from __future__ import annotations

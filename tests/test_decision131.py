@@ -3,7 +3,7 @@
 from macrolab import futures_import as fi
 from macrolab import futures_calendar as fc
 
-# The 25 file names of Anvith's export of 27 November 2026, exactly as saved.
+# The 25 file names of the export of 27 November 2026, exactly as saved.
 REAL_NAMES = [f"{r}_{side}.csv" for r in ("ES", "NQ", "CL", "GC", "6E", "6B", "ZT", "ZF", "ZN", "TN", "ZB", "UB")
               for side in ("adj", "raw")] + ["DXY.csv"]
 

@@ -232,7 +232,7 @@ export function axisLabel(axis, scale) {
 }
 
 /** The quadrant label's two lines; the first ends with " ·", so the text reads "<x side> · <y side>" even when the
- *  lines are joined (the typesetter merges an SVG text's lines: "risesrises", found in Anvith's review). */
+ *  lines are joined (the typesetter merges an SVG text's lines: "risesrises", found in a review). */
 export function quadrantLines(q) {
   if (!q) return [];
   if (q.x && q.y) return [`${q.x} ·`, q.y];

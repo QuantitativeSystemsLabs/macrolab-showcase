@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio Construction · MacroLab</title>
+  <link rel="icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/css/tearsheet.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/portfolio.css">
+</head>
+<body>
+  <main class="sheet">
+    <!-- macrolab:header -->
+    <header class="masthead">
+      <div class="title-block">
+        <h1 class="fund-name">Portfolio Construction</h1>
+        <p class="subtitle">Combine any series MacroLab holds or you have imported, choose how to weight and rebalance
+          them, and see how the result held up. Every configuration you evaluate is counted, so the Sharpe ratio can be
+          deflated for your search; a holdout period stays hidden until you reveal it.</p>
+      </div>
+    </header>
+
+    <section class="module" id="pf-builder" aria-labelledby="pf-builder-title">
+      <h2 class="module-title" id="pf-builder-title">1. Build</h2>
+      <p class="pf-row"><label>Study <input type="text" id="pf-study" maxlength="60" placeholder="Untitled study"></label>
+        <span class="caption" id="pf-study-line"></span></p>
+      <div class="pf-cols">
+        <div>
+          <h3 class="pf-h3">Inputs</h3>
+          <!-- 210(1): the shared picker (search, chips, paste a list, groups, saved lists) -->
+          <div id="pf-picker"></div>
+        </div>
+        <div>
+          <h3 class="pf-h3">Chosen (<span id="pf-count">0</span>)</h3>
+          <table class="pf-table no-gloss" id="pf-chosen"><thead><tr><th>Series</th><th>Kind</th><th class="num">Weight</th><th></th></tr></thead>
+            <tbody></tbody></table>
+        </div>
+      </div>
+      <div class="pf-settings">
+        <label>Weighting <select id="pf-rule"></select></label>
+        <label id="pf-lb-wrap">Inverse-volatility lookback (rows) <input type="number" id="pf-lb" min="2" step="1"></label>
+        <label id="pf-gross-wrap">Gross scale <input type="number" id="pf-gross" min="0" step="0.1"></label>
+        <label>Rebalance <select id="pf-rebalance"></select></label>
+        <label>Trading cost (basis points per unit traded) <input type="number" id="pf-cost" min="0" step="0.5"></label>
+      </div>
+      <div class="pf-settings" id="pf-tsmom-wrap" hidden>
+        <label>Signal lookback (rows) <input type="number" id="pf-tk" min="2" step="1" placeholder="252 daily, 12 monthly"></label>
+        <label>Volatility target (% a year) <input type="number" id="pf-tv" min="1" step="1" placeholder="40"></label>
+        <label>Volatility centre of mass (rows) <input type="number" id="pf-tc" min="1" step="1" placeholder="60 daily, 3 monthly"></label>
+        <label>Volatility warm-up (rows) <input type="number" id="pf-tw" min="2" step="1" placeholder="63 daily, 12 monthly"></label>
+        <label>Cap each position at |w| ≤ <input type="number" id="pf-tcap" min="0" step="0.1" placeholder="no cap"></label>
+        <p class="caption fx-prose" id="pf-tsmom-help">Each input is held long when its excess return over the signal lookback
+          was positive and short when negative, scaled so its expected volatility is the target, and the positions are
+          averaged over the inputs (then the gross scale). A negative weight on a funded input is a short whose proceeds
+          earn the T-bill.</p>
+        <p class="caption fx-prose" id="pf-tsmom-monthly">Monthly defaults: centre of mass 3 months (the published 60 trading days); warm-up 12 months, longer than the published 63 days so the estimate rests on at least 13 returns.</p>
+      </div>
+      <div class="pf-settings">
+        <label>Lookback from <input type="date" id="pf-lf"></label>
+        <label>to <input type="date" id="pf-lt"></label>
+        <label>Holdout from <input type="date" id="pf-hf"></label>
+        <label>to <input type="date" id="pf-ht"></label>
+      </div>
+      <p class="pf-row"><button type="button" class="pin-btn" id="pf-evaluate">Evaluate</button>
+        <span class="caption" id="pf-msg" role="status"></span></p>
+      <p class="error" id="pf-error" role="alert" hidden></p>
+    </section>
+
+    <section class="module" id="pf-results" aria-labelledby="pf-results-title" hidden>
+      <h2 class="module-title" id="pf-results-title">2. Results (in-sample)</h2>
+      <p class="caption" id="pf-basis"></p>
+      <!-- 210(3): the input that sets the first common date, and dropping late starters -->
+      <p class="caption no-gloss" id="pf-youngest" hidden><span id="pf-youngest-text"></span>
+        <label>Drop inputs starting after <input type="date" id="pf-drop-date"></label>
+        <button type="button" class="pin-btn" id="pf-drop">Drop them</button> <span id="pf-drop-msg" role="status"></span></p>
+      <div class="pf-cols">
+        <div><table class="pf-table pf-kv" id="pf-summary"><tbody></tbody></table>
+          <p class="caption pf-sentence" id="pf-dsr-sentence"></p>
+          <p><button type="button" class="pin-btn" id="pf-save-sim">Save and simulate</button>
+            <span class="caption">saves under the name and identifier in section 5, then opens the Path Simulator on it</span></p></div>
+        <div><svg id="pf-growth" class="pf-chart" viewBox="0 0 520 220" role="img" aria-label="Growth of 100 and drawdown"></svg>
+          <p class="caption">Growth of 100 (line) and its drawdown from the running peak (shaded, below).</p></div>
+      </div>
+      <h3 class="pf-h3">Weights through time (start of each period, after drift)</h3>
+      <div class="pf-chart-wrap"><svg id="pf-weights" class="pf-chart" viewBox="0 0 520 160" role="img" aria-label="Weights through time: longs above zero, shorts below"></svg>
+        <div class="pf-hover no-gloss" id="pf-weights-card" hidden></div></div>
+      <p class="caption">Long weights stack upward from 0 and short weights downward, each input in its colour on both sides; hover for a date's signed weights, gross and net.</p>
+      <p class="caption no-gloss" id="pf-weights-key"></p>
+      <p><button type="button" class="pin-btn" id="pf-weights-all" hidden></button></p>
+      <h3 class="pf-h3">Each input's contribution</h3>
+      <table class="pf-table no-gloss" id="pf-contrib"><thead><tr><th>Series</th><th class="num">Average weight</th>
+        <th class="num">Contribution to return (sum of weight × return)</th><th class="num">Share of risk (Euler)</th>
+        <th class="num">Largest |weight|</th></tr></thead><tbody></tbody></table>
+      <p><button type="button" class="pin-btn" id="pf-contrib-all" hidden></button></p>
+      <h3 class="pf-h3">Correlations of the inputs (the lookback)</h3>
+      <div class="pf-scroll"><table class="pf-table no-gloss" id="pf-corr"></table></div>
+      <div class="no-gloss" id="pf-corr-summary" hidden></div>
+      <details class="fx-method pf-method"><summary>Method and notes</summary>
+        <div class="pf-tex" data-tex="R_t = \sum_{i \in F} w_i\,r_{i,t} + \sum_{j \in X} w_j\,r_{j,t} + \Big(1 - \sum_{i \in F} w_i\Big)\,r_{f,t}"></div>
+        <div class="pf-tex" data-tex="\mathrm{DSR} = \Phi\!\left(\frac{(\hat{S} - S_0)\sqrt{T-1}}{\sqrt{1 - \gamma_3\,\hat{S} + \frac{\gamma_4 - 1}{4}\,\hat{S}^2}}\right)"></div>
+        <div class="pf-tex" data-tex="S_0 = \sqrt{V}\left((1-\gamma)\,\Phi^{-1}\!\left(1 - \tfrac{1}{N}\right) + \gamma\,\Phi^{-1}\!\left(1 - \tfrac{1}{N e}\right)\right)"></div>
+        <div id="pf-notes"></div></details>
+    </section>
+
+    <section class="module" id="pf-holdout" aria-labelledby="pf-holdout-title">
+      <h2 class="module-title" id="pf-holdout-title">3. Holdout</h2>
+      <details class="fx-method" id="pf-holdout-panel"><summary>Holdout results: <span id="pf-holdout-status">no holdout chosen</span></summary>
+        <p class="caption">The holdout's results are computed but kept hidden until you reveal them. Each reveal is logged.</p>
+        <p><button type="button" class="pin-btn" id="pf-reveal">Reveal holdout</button>
+          <span class="caption" id="pf-reveal-msg" role="status"></span></p>
+        <p class="note" id="pf-reveal-warning" hidden></p>
+        <table class="pf-table pf-kv" id="pf-holdout-summary"><tbody></tbody></table>
+        <p class="caption pf-sentence" id="pf-psr-sentence"></p>
+      </details>
+    </section>
+
+    <section class="module" id="pf-trials" aria-labelledby="pf-trials-title">
+      <h2 class="module-title" id="pf-trials-title">4. Trials in this study</h2>
+      <p class="caption" id="pf-trials-line"></p>
+      <div class="pf-scroll"><table class="pf-table no-gloss" id="pf-trials-table"><thead><tr><th>#</th><th>Inputs</th><th>Rule</th>
+        <th>Rebalance</th><th>Cost</th><th>Holdout</th><th class="num">Sharpe ratio (in-sample, annualised)</th><th>When</th></tr></thead>
+        <tbody></tbody></table></div>
+    </section>
+
+    <section class="module" id="pf-save" aria-labelledby="pf-save-title">
+      <h2 class="module-title" id="pf-save-title">5. Save as a series</h2>
+      <p class="caption">A saved portfolio is a series every Lab can use: Manager Attribution opens it under
+        "Portfolios"; Portfolio Risk takes a daily one in dollars. Saving adds no trial.</p>
+      <p class="pf-row"><label>Name <input type="text" id="pf-name" maxlength="80"></label>
+        <label>Identifier <input type="text" id="pf-id" maxlength="40"></label>
+        <button type="button" class="pin-btn" id="pf-save-btn">Save portfolio</button>
+        <span class="caption" id="pf-save-msg" role="status"></span></p>
+      <table class="pf-table no-gloss" id="pf-saved"><thead><tr><th>Portfolio</th><th>Frequency</th><th>Range</th><th>Inputs</th>
+        <th>Holdout</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+  </main>
+  <script defer src="/static/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/static/js/portfolio.js"></script>
+</body>
+</html>

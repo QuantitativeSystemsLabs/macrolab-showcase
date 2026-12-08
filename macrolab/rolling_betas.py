@@ -75,7 +75,10 @@ def nw_fit(y: np.ndarray, X: np.ndarray) -> dict:
 # ---------------------------------------------------------------------------------------------------------------------
 
 def _calendar(exclude_cl: bool, ranges, base) -> pd.DatetimeIndex:
-    """The futures' union calendar the daily windows count on (as factor_set.panel builds it)."""
+    """The futures' union calendar the daily windows count on (as factor_set.panel builds it); under another risk
+    model (198(1)) the union of its factors' dates, as its panel builds it."""
+    if not fs.active().is_macro:
+        return pd.DatetimeIndex(sorted(set().union(*[set(s.dropna().index) for s in fs.active().series().values()])))
     price_keys = {f["key"]: f["series"] for f in fs.FACTORS if f["kind"] == "price"}
     raw = {k: risk.load_series(s, base) for k, s in price_keys.items()}
     cleaned, _ = risk.apply_exclusions({price_keys[k]: v for k, v in raw.items()}, exclude_cl, list(ranges or []))
@@ -83,6 +86,8 @@ def _calendar(exclude_cl: bool, ranges, base) -> pd.DatetimeIndex:
 
 
 def _firsts(levels, base: Path | None = None) -> dict[str, dt.date]:
+    if not fs.active().is_macro:                         # 198(1): another model's factors, from their own series
+        return {k: s.dropna().index.min().date() for k, s in fs.active().series().items()}
     price_keys = {f["key"]: f["series"] for f in fs.FACTORS if f["kind"] == "price"}
     first = {k: risk.load_series(s, base).dropna().index.min().date() for k, s in price_keys.items()}
     lv = levels if levels is not None else fs.rate_levels()
@@ -118,13 +123,14 @@ def instrument(key: str, freq: str = "daily", window: int = DEFAULT_DAILY, use=N
         raise RollingError(f"daily window must be one of {', '.join(map(str, DAILY_WINDOWS))} trading days")
     chosen_model = fs.normalise_use(use)
     chosen = tuple(chosen_model)
-    lv = levels if levels is not None else fs.rate_levels()
+    lv = levels if levels is not None else (fs.rate_levels() if fs.active().is_macro else None)
     y_raw, desc = ex.load_target(key, base, inst_base)
     first = _firsts(lv, base)
     y_first = y_raw.dropna().index.min().date()
     own = ex.SELF_EXCLUSION.get(key)
     out_factor = own if own in chosen else None
     keys = [k for k in chosen if k != out_factor]
+    keys = ex.restricted_keys(key, keys)[0]                  # 198(1)(4): Market + sector
     if not keys:
         raise RollingError(ex.NO_REGRESSOR.format(key=key, factor=fs.BY_KEY[out_factor]["name"]) if out_factor
                            else f"{key}: no factor chosen")
@@ -255,7 +261,7 @@ def book(notionals: dict[str, float], freq: str = "daily", window: int = DEFAULT
     if not notionals:
         raise RollingError(risk.NO_BOOK)
     chosen = fs.normalise_use(use)
-    lv = levels if levels is not None else fs.rate_levels()
+    lv = levels if levels is not None else (fs.rate_levels() if fs.active().is_macro else None)
     per = {}
     for k in notionals:
         own = fs.FACTOR_SERIES.get(k)

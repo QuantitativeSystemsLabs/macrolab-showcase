@@ -310,7 +310,10 @@ def load_curve(code: str, curves_dir: Path = CURVES_DIR) -> tuple[pd.DataFrame, 
     if not path.exists():
         raise CurveError(f"no stored curve for {code!r}; run fetch-curves")
     df = pd.read_csv(path, parse_dates=["date"], index_col="date")
-    meta = json.loads(meta_path(code, curves_dir).read_text(encoding="utf-8"))
+    mp = meta_path(code, curves_dir)
+    if not mp.exists():
+        raise CurveError(f"the stored curve for {code!r} has no description file; run fetch-curves")
+    meta = json.loads(mp.read_text(encoding="utf-8"))
     return df, meta
 
 
